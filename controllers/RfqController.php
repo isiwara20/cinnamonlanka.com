@@ -7,6 +7,8 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../dal/RfqDAL.php';
+require_once __DIR__ . '/../helpers/rfq_notifications.php';
+require_once __DIR__ . '/../services/AsyncMailQueue.php';
 
 class RfqController {
     private $rfqDAL;
@@ -21,10 +23,16 @@ class RfqController {
     private function redirect($url) {
         if (!headers_sent()) {
             header('Location: ' . $url);
+            if (class_exists('AsyncMailQueue')) {
+                AsyncMailQueue::flushAfterRedirect();
+            }
             exit;
         }
         echo '<script>window.location.href=' . json_encode($url) . ';</script>';
         echo '<noscript><meta http-equiv="refresh" content="0;url=' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"></noscript>';
+        if (class_exists('AsyncMailQueue')) {
+            AsyncMailQueue::flush();
+        }
         exit;
     }
 
@@ -93,6 +101,16 @@ class RfqController {
         if ($rfqId) {
             $rfq = $this->rfqDAL->getById($rfqId);
             $rfqNumber = $rfq['rfq_number'] ?? "RFQ-{$rfqId}";
+
+            // Queue automatic email notifications (Buyer confirmation + Admin alert)
+            if ($rfq) {
+                $rfqCopy = $rfq;
+                AsyncMailQueue::add(function () use ($rfqCopy) {
+                    ezymart_rfq_notify_buyer_creation($rfqCopy);
+                    ezymart_rfq_notify_admin_creation($rfqCopy);
+                });
+            }
+
             $_SESSION['rfq_success'] = "Your wholesale RFQ ({$rfqNumber}) has been submitted successfully! Our export desk and verified suppliers will get back to you with official pricing and terms within 24-48 business hours.";
             $this->redirect(BASE_URL . 'rfq.php?success=1&rfq_number=' . urlencode($rfqNumber));
         } else {
@@ -141,6 +159,16 @@ class RfqController {
 
         $updated = $this->rfqDAL->submitQuote($rfqId, $quoteData);
         if ($updated) {
+            // Queue notification to admin export desk
+            $updatedRfq = $this->rfqDAL->getById($rfqId);
+            if ($updatedRfq) {
+                $rfqCopy = $updatedRfq;
+                $quoteCopy = $quoteData;
+                AsyncMailQueue::add(function () use ($rfqCopy, $quoteCopy) {
+                    ezymart_rfq_notify_admin_supplier_quote($rfqCopy, $quoteCopy);
+                });
+            }
+
             $_SESSION['success'] = 'Wholesale quote submitted successfully. Admin export desk has been notified.';
         } else {
             $_SESSION['error'] = 'Failed to submit quote. Please try again.';
@@ -162,6 +190,7 @@ class RfqController {
         $status = trim($_POST['status'] ?? '');
         $adminNotes = trim($_POST['admin_notes'] ?? '');
         $supplierId = !empty($_POST['supplier_id']) ? intval($_POST['supplier_id']) : null;
+        $quotedPrice = !empty($_POST['quoted_price']) ? floatval($_POST['quoted_price']) : null;
 
         if ($rfqId <= 0 || empty($status)) {
             $_SESSION['admin_error'] = 'Missing RFQ ID or status.';
@@ -177,9 +206,20 @@ class RfqController {
         ];
         $mappedStatus = $statusMap[$status] ?? $status;
 
-        $updated = $this->rfqDAL->updateStatus($rfqId, $mappedStatus, $adminNotes, $supplierId);
+        $updated = $this->rfqDAL->updateStatus($rfqId, $mappedStatus, $adminNotes, $supplierId, $quotedPrice);
         if ($updated) {
-            $_SESSION['admin_success'] = "RFQ status successfully updated to {$mappedStatus}.";
+            // Fetch updated RFQ and queue buyer notification
+            $rfq = $this->rfqDAL->getById($rfqId);
+            if ($rfq) {
+                $rfqCopy = $rfq;
+                $statusCopy = $mappedStatus;
+                $notesCopy = $adminNotes;
+                AsyncMailQueue::add(function () use ($rfqCopy, $statusCopy, $notesCopy) {
+                    ezymart_rfq_notify_buyer_status_update($rfqCopy, $statusCopy, $notesCopy);
+                });
+            }
+
+            $_SESSION['admin_success'] = "RFQ status successfully updated to {$mappedStatus}. Notification email sent to buyer.";
         } else {
             $_SESSION['admin_error'] = 'Failed to update RFQ status.';
         }

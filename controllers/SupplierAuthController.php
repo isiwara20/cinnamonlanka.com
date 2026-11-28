@@ -4,6 +4,8 @@
  */
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../dal/SupplierDAL.php';
+require_once __DIR__ . '/../helpers/supplier_notifications.php';
+require_once __DIR__ . '/../services/AsyncMailQueue.php';
 
 if (!function_exists('handleSupplierFileUpload')) {
     function handleSupplierFileUpload(string $field, string $prefix): ?string
@@ -178,7 +180,17 @@ class SupplierAuthController
                 'status' => 'pending_review'
             ];
 
+            // Queue automated welcome email to supplier + alert to admin
+            if ($created) {
+                $supplierCopy = $created;
+                AsyncMailQueue::add(function () use ($supplierCopy) {
+                    ezymart_supplier_notify_registration($supplierCopy);
+                    ezymart_supplier_notify_admin_new($supplierCopy);
+                });
+            }
+
             header('Location: ' . BASE_URL . 'supplier/register.php?submitted=1');
+            AsyncMailQueue::flushAfterRedirect();
             exit;
         } catch (\Throwable $e) {
             $_SESSION['error'] = "Registration failed: " . $e->getMessage();

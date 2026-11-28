@@ -24,7 +24,8 @@ function lumak_email_logo_url(): string
     if (!function_exists('absolute_url')) {
         require_once __DIR__ . '/../config/app.php';
     }
-    return absolute_asset_image_url('assets/images/logo.png');
+    // Emails require direct transparent PNG (not WebP, which is unsupported in many email clients)
+    return absolute_url('assets/images/logobottom.png');
 }
 
 function lumak_email_store_url(): string
@@ -265,13 +266,15 @@ function lumak_email_button(string $url, string $label): string
 
 function lumak_email_info_box(array $rows): string
 {
-    $html = '<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FDFBF8;border:1px solid #e8dcf8;border-radius:12px;margin:18px 0;">';
+    $html = '<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#FDFBF8;border:1px solid #FFE7D9;border-radius:12px;margin:18px 0;">';
     foreach ($rows as $row) {
-        $label = htmlspecialchars($row[0] ?? '');
-        $value = htmlspecialchars($row[1] ?? '');
+        $label = htmlspecialchars(strip_tags((string)($row[0] ?? '')));
+        $rawVal = (string)($row[1] ?? '');
+        // Strip any HTML tags so raw markup never leaks into recipient email views
+        $value = htmlspecialchars(strip_tags($rawVal));
         $color = $row[2] ?? '#96600A';
-        $html .= '<tr><td style="padding:10px 16px;color:#888;font-size:12px;border-bottom:1px solid #f0e8ff;">' . $label . '</td>'
-            . '<td style="padding:10px 16px;color:' . htmlspecialchars($color) . ';font-size:13px;font-weight:700;text-align:right;border-bottom:1px solid #f0e8ff;">' . $value . '</td></tr>';
+        $html .= '<tr><td style="padding:10px 16px;color:#888;font-size:12px;border-bottom:1px solid #FAF0E6;">' . $label . '</td>'
+            . '<td style="padding:10px 16px;color:' . htmlspecialchars($color) . ';font-size:13px;font-weight:700;text-align:right;border-bottom:1px solid #FAF0E6;">' . $value . '</td></tr>';
     }
     $html .= '</table>';
     return $html;
@@ -312,7 +315,7 @@ function lumak_email_wrap(string $subtitle, string $contentHtml): string
         . '<tr><td align="center">'
         . '<table width="600" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;width:100%;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 10px 40px rgba(179,120,18,0.10);">'
         . '<tr><td style="background:linear-gradient(135deg,#B83800 0%,#96600A 45%,#B37812 100%);padding:28px 24px;text-align:center;">'
-        . '<a href="' . $storeUrl . '" style="text-decoration:none;"><img src="' . $logo . '" alt="' . $brand . '" style="max-width:150px;height:auto;display:block;margin:0 auto 12px;"></a>'
+        . '<a href="' . $storeUrl . '" style="text-decoration:none;"><img src="' . $logo . '" alt="' . $brand . '" width="160" style="width:160px;max-width:160px;height:auto;display:block;margin:0 auto 12px;border:0;outline:none;background:transparent;"></a>'
         . '<p style="margin:0;color:rgba(255,255,255,0.92);font-size:13px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;">' . $subtitleHtml . '</p>'
         . '</td></tr>'
         . '<tr><td style="padding:34px 30px 28px;">' . $contentHtml . '</td></tr>'

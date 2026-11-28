@@ -151,7 +151,7 @@ class RfqDAL
         return $stmt->execute($params);
     }
 
-    public function updateStatus(int $rfqId, string $status, ?string $adminNotes = null, ?int $supplierId = null): bool
+    public function updateStatus(int $rfqId, string $status, ?string $adminNotes = null, ?int $supplierId = null, ?float $quotedPrice = null): bool
     {
         $sql = "UPDATE rfq_requests SET status = :status";
         $params = [
@@ -165,6 +165,10 @@ class RfqDAL
         if ($supplierId !== null) {
             $sql .= ", supplier_id = :sid";
             $params[':sid'] = $supplierId > 0 ? $supplierId : null;
+        }
+        if ($quotedPrice !== null && $quotedPrice > 0) {
+            $sql .= ", quoted_price = :price";
+            $params[':price'] = $quotedPrice;
         }
         $sql .= ", updated_at = CURRENT_TIMESTAMP WHERE id = :id";
         $stmt = $this->db->prepare($sql);

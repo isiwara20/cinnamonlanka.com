@@ -33,10 +33,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $notes = trim($_POST['admin_notes'] ?? '');
 
     if ($supplierId > 0) {
+        $oldSupplier = $supplierDAL->getById($supplierId);
+        $oldStatus = $oldSupplier['status'] ?? '';
+
         $ok = $supplierDAL->updateStatus($supplierId, $status, $notes, $commissionRate);
         if ($ok) {
             $message = "Supplier status updated to " . strtoupper(str_replace('_', ' ', $status));
             $messageType = 'success';
+
+            // Send notification email to supplier on status change (approval, under_review, suspended, rejected)
+            $updatedSupplier = $supplierDAL->getById($supplierId);
+            if ($updatedSupplier && $status !== $oldStatus) {
+                require_once __DIR__ . '/../helpers/supplier_notifications.php';
+                require_once __DIR__ . '/../services/AsyncMailQueue.php';
+                $supCopy = $updatedSupplier;
+                $statusCopy = $status;
+                $notesCopy = $notes;
+                AsyncMailQueue::add(function () use ($supCopy, $statusCopy, $notesCopy) {
+                    ezymart_supplier_notify_status_update($supCopy, $statusCopy, $notesCopy);
+                });
+                AsyncMailQueue::flush();
+                if ($status === 'verified') {
+                    $message .= ". Approval email sent to supplier.";
+                }
+            }
         } else {
             $message = "Failed to update supplier status.";
             $messageType = 'error';

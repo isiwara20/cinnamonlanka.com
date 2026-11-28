@@ -226,6 +226,11 @@ $suppliers = $supplierDAL->getAll('verified');
                     </select>
                 </div>
 
+                <div style="margin-bottom:16px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Quoted Price (Optional / Proforma)</label>
+                    <input type="number" step="0.01" name="quoted_price" id="rfqModalQuotedPrice" placeholder="e.g. 24.50" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                </div>
+
                 <div style="margin-bottom:20px;">
                     <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Admin Notes & Terms</label>
                     <textarea name="admin_notes" id="rfqModalAdminNotes" rows="3" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13px;" placeholder="Export desk comments or logistics coordination notes..."></textarea>
@@ -284,6 +289,7 @@ $suppliers = $supplierDAL->getAll('verified');
         if (st === 'declined') st = 'rejected';
         if (st === 'closed') st = 'ordered';
         document.getElementById('rfqModalStatus').value = st;
+        document.getElementById('rfqModalQuotedPrice').value = rfq.quoted_price || '';
         document.getElementById('rfqModalAdminNotes').value = rfq.admin_notes || rfq.quoted_notes || '';
         document.getElementById('rfqModal').style.display = 'flex';
     }
