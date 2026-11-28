@@ -178,6 +178,17 @@ function store_owner_photo_path(): string
     if ($path !== '' && is_file(dirname(__DIR__) . '/' . ltrim($path, '/'))) {
         return $path;
     }
+    // Fallbacks: check for uploaded owner photo or static owner asset
+    foreach ([
+        'assets/uploads/site/owner_1783356625_082e6a76.jpg',
+        'assets/uploads/site/owner_1783345157_bd07bf32.jpg',
+        'assets/images/owner.png',
+        'assets/images/owner.jpg',
+    ] as $candidate) {
+        if (is_file(dirname(__DIR__) . '/' . $candidate)) {
+            return $candidate;
+        }
+    }
     return 'assets/images/owner.png';
 }
 

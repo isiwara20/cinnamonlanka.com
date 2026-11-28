@@ -119,7 +119,9 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         .top-bar-left span i,.top-bar-right a i,.top-bar-right .top-link i,.top-bar-right .language-indicator i,.top-bar-right .currency-selector i{color:#fff;font-size:11px;min-width:1em;text-align:center}
         .top-bar-left span:hover,.top-bar-right a:hover,.top-bar-right .top-link:hover{color:#fff}
         .top-bar-divider{width:1px;height:12px;background:rgba(255,255,255,0.35);margin:0 9px;flex-shrink:0}
-        .navbar{background:#fff;padding:5px 0;position:relative;z-index:2;margin:0;border:0;min-height:var(--lumak-navbar-h);box-sizing:border-box}
+        .navbar{background:#fff;padding:5px 0;position:relative;z-index:150!important;margin:0;border:0;min-height:var(--lumak-navbar-h);box-sizing:border-box}
+        .search-bar{position:relative;z-index:160}
+        .search-bar:focus-within{z-index:170}
         .nav-content{display:flex;align-items:center;justify-content:space-between;gap:25px}
         .logo{display:flex;align-items:center;flex-shrink:0;text-decoration:none}
         .logo img{height:76px;max-height:80px;width:auto;display:block;object-fit:contain}
@@ -130,18 +132,18 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         .currency-dropdown a{display:block;padding:8px 12px;font-size:12px;color:#222222!important;text-decoration:none!important;white-space:nowrap;border-radius:6px;transition:background .15s,color .15s;font-weight:500}
         .currency-dropdown a:hover,.currency-dropdown a.active{background:#B37812!important;color:#ffffff!important}
         /* Category Navigation Bar Base & Responsive Customization */
-        .category-nav{background:#fff;margin:0;border-top:1px solid #C5D9F5;border-bottom:1px solid #C5D9F5;height:var(--lumak-catnav-h);max-height:var(--lumak-catnav-h);position:relative;z-index:10;overflow:visible}
-        .category-nav .category-nav-content{display:flex!important;align-items:stretch!important;height:var(--lumak-catnav-h)!important;flex-wrap:nowrap!important;white-space:nowrap!important;overflow:visible!important;gap:0;width:100%!important;max-width:1200px!important;margin:0 auto!important;box-sizing:border-box}
+        .category-nav{background:#fff;margin:0;border-top:1px solid #E8EEF5;border-bottom:1px solid #E8EEF5;height:var(--lumak-catnav-h);max-height:var(--lumak-catnav-h);position:relative;z-index:10;overflow:visible}
+        .category-nav .category-nav-content{display:flex!important;align-items:stretch!important;height:var(--lumak-catnav-h)!important;flex-wrap:nowrap!important;white-space:nowrap!important;overflow:visible!important;gap:12px!important;width:100%!important;max-width:1240px!important;margin:0 auto!important;padding:0 15px!important;box-sizing:border-box}
         .category-nav .all-categories-wrapper{position:relative;height:100%;display:flex;align-items:stretch;flex-shrink:0!important}
-        .category-nav .all-categories-btn{background:#B37812;color:#fff;border:none;display:flex;align-items:center;gap:6px;padding:0 clamp(6px, 0.6vw + 3px, 14px)!important;height:100%;min-height:var(--lumak-catnav-h);font-size:clamp(10px, 0.35vw + 7.5px, 12px)!important;font-weight:600;white-space:nowrap!important;cursor:pointer;font-family:inherit;flex-shrink:0}
+        .category-nav .all-categories-btn{background:#B37812;color:#fff;border:none;display:flex;align-items:center;gap:8px;padding:0 16px!important;height:100%;min-height:var(--lumak-catnav-h);font-size:13px!important;font-weight:600;white-space:nowrap!important;cursor:pointer;font-family:inherit;flex-shrink:0;border-radius:4px 4px 0 0}
         .all-categories-dropdown{position:absolute;top:100%;left:0;max-height:0;overflow:hidden;opacity:0;z-index:100}
-        .category-nav .category-links{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;white-space:nowrap!important;flex:1 1 auto!important;min-width:0!important;overflow-x:auto!important;scrollbar-width:none;-ms-overflow-style:none;height:100%!important;margin:0!important;padding:0 2px!important;gap:0!important}
+        .category-nav .category-links{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;white-space:nowrap!important;flex:1 1 auto!important;min-width:0!important;overflow-x:auto!important;scrollbar-width:none;-ms-overflow-style:none;height:100%!important;margin:0!important;padding:0 4px!important;gap:6px!important}
         .category-nav .category-links::-webkit-scrollbar{display:none}
-        .category-nav .cat-link{display:inline-flex!important;align-items:center!important;gap:4px!important;padding:0 clamp(2px, 0.45vw, 8px)!important;height:var(--lumak-catnav-h)!important;font-size:clamp(9.5px, 0.35vw + 7.2px, 12px)!important;font-weight:500!important;color:#333!important;text-decoration:none!important;white-space:nowrap!important;flex-shrink:0!important;transition:background .15s,color .15s,border-color .15s;border-bottom:3px solid transparent;box-sizing:border-box}
-        .category-nav .cat-link:hover{color:#B37812!important;background:rgba(179,120,18,0.05)!important}
+        .category-nav .cat-link{display:inline-flex!important;align-items:center!important;gap:6px!important;padding:0 14px!important;height:var(--lumak-catnav-h)!important;font-size:13px!important;font-weight:500!important;color:#333!important;text-decoration:none!important;white-space:nowrap!important;flex-shrink:0!important;transition:background .15s,color .15s,border-color .15s;border-bottom:3px solid transparent;box-sizing:border-box;border-radius:4px 4px 0 0}
+        .category-nav .cat-link:hover{color:#B37812!important;background:rgba(179,120,18,0.06)!important}
         .category-nav .cat-link.active{color:#B37812!important;font-weight:700!important;border-bottom:3px solid #B37812!important;background:rgba(179,120,18,0.08)!important}
         .category-nav .cat-link.active i{color:#B37812!important}
-        .category-nav .cat-link i{font-size:10px;margin-right:2px}
+        .category-nav .cat-link i{font-size:11px;margin-right:2px}
         .mobile-menu-item.active{background:rgba(179,120,18,0.12)!important;color:#B37812!important;font-weight:700!important;border-left:3px solid #B37812!important}
         .mobile-menu-item.active i{color:#B37812!important}
         .container{max-width:1200px;margin:0 auto;padding:0 20px}
@@ -159,42 +161,47 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
             .top-bar-divider{margin:0 6px}
         }
         @media (max-width:1280px){
-            .category-nav .category-nav-content{padding:0 8px!important}
-            .category-nav .all-categories-btn{padding:0 8px!important;font-size:11px!important;gap:5px!important}
-            .category-nav .cat-link{padding:0 4.5px!important;font-size:11px!important;gap:3.5px!important}
-            .category-nav .cat-link i{font-size:9.5px!important}
+            .category-nav .category-nav-content{padding:0 12px!important;gap:8px!important}
+            .category-nav .all-categories-btn{padding:0 14px!important;font-size:12.5px!important;gap:6px!important}
+            .category-nav .category-links{gap:5px!important}
+            .category-nav .cat-link{padding:0 12px!important;font-size:12.5px!important;gap:5px!important}
+            .category-nav .cat-link i{font-size:10.5px!important}
         }
         @media (max-width:1140px){
-            .category-nav .category-nav-content{padding:0 4px!important}
-            .category-nav .all-categories-btn{padding:0 6px!important;font-size:10.5px!important;gap:4px!important}
-            .category-nav .all-categories-btn span{font-size:10.5px!important}
-            .category-nav .cat-link{padding:0 3px!important;font-size:10px!important;gap:2.5px!important;letter-spacing:-0.1px!important}
-            .category-nav .cat-link i{font-size:8.5px!important;margin-right:1px!important}
+            .category-nav .category-nav-content{padding:0 10px!important;gap:6px!important}
+            .category-nav .all-categories-btn{padding:0 12px!important;font-size:12px!important;gap:5px!important}
+            .category-nav .all-categories-btn span{font-size:12px!important}
+            .category-nav .category-links{gap:4px!important}
+            .category-nav .cat-link{padding:0 11px!important;font-size:12px!important;gap:5px!important}
+            .category-nav .cat-link i{font-size:10px!important;margin-right:2px!important}
         }
         @media (max-width:1050px){
-            .category-nav .category-nav-content{padding:0 4px!important}
-            .category-nav .all-categories-btn{padding:0 5px!important;font-size:10px!important;gap:3px!important}
-            .category-nav .all-categories-btn span{font-size:10px!important}
-            .category-nav .cat-link{padding:0 2.5px!important;font-size:9.5px!important;gap:2px!important;letter-spacing:-0.15px!important}
-            .category-nav .cat-link i{font-size:8px!important;margin-right:1px!important}
+            .category-nav .category-nav-content{padding:0 8px!important;gap:5px!important}
+            .category-nav .all-categories-btn{padding:0 10px!important;font-size:11.5px!important;gap:4px!important}
+            .category-nav .all-categories-btn span{font-size:11.5px!important}
+            .category-nav .category-links{gap:4px!important}
+            .category-nav .cat-link{padding:0 10px!important;font-size:11.5px!important;gap:4px!important}
+            .category-nav .cat-link i{font-size:9.5px!important}
         }
         @media (max-width:960px){
             #site-chrome{--lumak-navbar-h:76px}
             .top-bar-hide-tablet{display:none!important}
             .logo img{height:66px!important;max-height:70px!important}
             .nav-action-text{display:none}.nav-action-item{padding:8px}.search-desktop{max-width:320px}
-            .category-nav .category-nav-content{padding:0 3px!important}
-            .category-nav .all-categories-btn{padding:0 5px!important;font-size:9.5px!important;gap:2px!important}
-            .category-nav .all-categories-btn span{font-size:9.5px!important}
-            .category-nav .cat-link{padding:0 2px!important;font-size:9px!important;gap:1.5px!important;letter-spacing:-0.1px!important}
-            .category-nav .cat-link i{display:none!important}
+            .category-nav .category-nav-content{padding:0 8px!important}
+            .category-nav .all-categories-btn{padding:0 10px!important;font-size:11.5px!important;gap:4px!important}
+            .category-nav .all-categories-btn span{font-size:11.5px!important}
+            .category-nav .category-links{gap:3px!important}
+            .category-nav .cat-link{padding:0 9px!important;font-size:11px!important;gap:4px!important}
+            .category-nav .cat-link i{font-size:9px!important}
         }
         @media (max-width:860px){
-            .category-nav .category-nav-content{padding:0 2px!important}
-            .category-nav .all-categories-btn{padding:0 4px!important;font-size:9px!important;gap:2px!important}
-            .category-nav .all-categories-btn span{font-size:9px!important}
-            .category-nav .cat-link{padding:0 1.5px!important;font-size:8.5px!important;gap:1px!important;letter-spacing:-0.2px!important}
-            .category-nav .cat-link i{display:none!important}
+            .category-nav .category-nav-content{padding:0 6px!important}
+            .category-nav .all-categories-btn{padding:0 8px!important;font-size:11px!important;gap:3px!important}
+            .category-nav .all-categories-btn span{font-size:11px!important}
+            .category-nav .category-links{gap:3px!important}
+            .category-nav .cat-link{padding:0 8px!important;font-size:11px!important;gap:3px!important}
+            .category-nav .cat-link i{font-size:8.5px!important}
         }
         @media (max-width:768px){
             #site-chrome{--lumak-navbar-h:68px}
@@ -213,6 +220,155 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
             #site-chrome{--lumak-navbar-h:64px}
             .logo img{height:52px!important;max-height:56px!important}
         }
+
+<?php
+$isCurrentHomePage = !empty($isHomePage);
+if (!$isCurrentHomePage) {
+    $curScript = strtolower(basename($_SERVER['SCRIPT_NAME'] ?? ''));
+    $curPath = strtolower(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH));
+    $isCurrentHomePage = ($curScript === 'index.php' || $curScript === '')
+        && strpos($curPath, '/admin') === false
+        && strpos($curPath, '/supplier') === false
+        && (rtrim($curPath, '/') === '' || substr($curPath, -10) === '/index.php' || rtrim($curPath, '/') === '/cinnamonlanka.com');
+}
+if ($isCurrentHomePage):
+?>
+        /* Formal Brand Intro Preloader */
+        .site-preloader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at center, #FFFFFF 0%, #FAF6EE 100%);
+            z-index: 99999999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.6s;
+            user-select: none;
+            pointer-events: all;
+        }
+        .site-preloader.fade-out {
+            opacity: 0;
+            transform: scale(1.03);
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .preloader-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            max-width: 90vw;
+            animation: preloaderContentPop 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .preloader-logo-wrap {
+            position: relative;
+            width: 110px;
+            height: 110px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 22px;
+        }
+        .preloader-logo {
+            width: 68px;
+            height: auto;
+            object-fit: contain;
+            z-index: 2;
+            filter: drop-shadow(0 4px 14px rgba(179, 120, 18, 0.16));
+            animation: preloaderLogoPulse 2s ease-in-out infinite;
+        }
+        .preloader-spinner-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 2.5px solid rgba(179, 120, 18, 0.12);
+            border-top-color: #B37812;
+            border-right-color: #D4A359;
+            animation: preloaderSpin 1.1s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
+        }
+        .preloader-spinner-ring-outer {
+            position: absolute;
+            inset: -8px;
+            border-radius: 50%;
+            border: 1.5px dashed rgba(179, 120, 18, 0.22);
+            animation: preloaderSpinReverse 8s linear infinite;
+        }
+        .preloader-brand {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 22px;
+        }
+        .preloader-brand-title {
+            font-family: 'Poppins', sans-serif;
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 3.5px;
+            color: #1E1510;
+            text-transform: uppercase;
+        }
+        .preloader-brand-tagline {
+            font-family: 'Poppins', sans-serif;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 1.8px;
+            color: #8C6D46;
+            text-transform: uppercase;
+        }
+        .preloader-progress-track {
+            width: 180px;
+            height: 3px;
+            background: rgba(179, 120, 18, 0.15);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+        .preloader-progress-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 100%;
+            background: linear-gradient(90deg, #96600A, #B37812, #E8C170, #B37812);
+            background-size: 200% 100%;
+            border-radius: 10px;
+            animation: preloaderShimmer 1.5s linear infinite;
+            transform-origin: left;
+        }
+        @keyframes preloaderSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes preloaderSpinReverse {
+            0% { transform: rotate(360deg); }
+            100% { transform: rotate(0deg); }
+        }
+        @keyframes preloaderShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        @keyframes preloaderLogoPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+        @keyframes preloaderContentPop {
+            0% { opacity: 0; transform: scale(0.92); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        @media (max-width: 480px) {
+            .preloader-logo-wrap { width: 95px; height: 95px; margin-bottom: 18px; }
+            .preloader-logo { width: 58px; }
+            .preloader-brand-title { font-size: 13.5px; letter-spacing: 2.8px; }
+            .preloader-brand-tagline { font-size: 9px; letter-spacing: 1.2px; }
+            .preloader-progress-track { width: 140px; }
+        }
+<?php endif; ?>
     </style>
     
     <?php
@@ -225,11 +381,66 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
     <?php endforeach; ?>
     <!-- CSS - versioned for cache busting -->
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/style.css?v=<?php echo filemtime(__DIR__ . '/../../assets/css/style.css'); ?>">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"></noscript>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.12/dist/turbo.min.js" defer></script>
 </head>
 <body<?php echo !empty($bodyClass) ? ' class="' . htmlspecialchars($bodyClass) . '"' : ''; ?>>
+    <?php if ($isCurrentHomePage): ?>
+    <!-- Formal First-Visit Brand Preloader (Home Page Only) -->
+    <div id="site-preloader" class="site-preloader" aria-hidden="true">
+        <div class="preloader-content">
+            <div class="preloader-logo-wrap">
+                <div class="preloader-spinner-ring"></div>
+                <div class="preloader-spinner-ring-outer"></div>
+                <img src="<?php echo asset_image_url('assets/images/logo.png'); ?>" alt="<?php echo htmlspecialchars(store_display_name()); ?>" class="preloader-logo" width="68" height="68">
+            </div>
+            <div class="preloader-brand">
+                <span class="preloader-brand-title"><?php echo htmlspecialchars(strtoupper(store_display_name())); ?></span>
+                <span class="preloader-brand-tagline">100% PURE CEYLON CINNAMON &bull; BATAPOLA, SRI LANKA</span>
+            </div>
+            <div class="preloader-progress-track">
+                <div class="preloader-progress-bar"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+    (function() {
+        var p = document.getElementById('site-preloader');
+        if (!p) return;
+        if (window.__turboNavigating) {
+            p.style.display = 'none';
+            if (p.parentNode) p.parentNode.removeChild(p);
+            return;
+        }
+        var start = Date.now();
+        var minMs = 700;
+        var maxMs = 2400;
+        function closePreloader() {
+            if (!p || p.classList.contains('fade-out')) return;
+            var elapsed = Date.now() - start;
+            var wait = Math.max(0, minMs - elapsed);
+            setTimeout(function() {
+                p.classList.add('fade-out');
+                setTimeout(function() {
+                    if (p && p.parentNode) p.parentNode.removeChild(p);
+                }, 650);
+            }, wait);
+        }
+        if (document.readyState === 'complete') {
+            closePreloader();
+        } else {
+            window.addEventListener('load', closePreloader);
+        }
+        setTimeout(closePreloader, maxMs);
+    })();
+    document.addEventListener('turbo:before-visit', function() {
+        window.__turboNavigating = true;
+    });
+    </script>
+    <?php endif; ?>
+
     <div id="site-chrome" data-turbo-permanent>
     <!-- Top Bar -->
     <div class="top-bar-slot">
@@ -669,8 +880,8 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         background: #fff;
         border: 1px solid #e8ecf1;
         border-radius: 12px;
-        box-shadow: 0 12px 40px rgba(0,0,0,0.15);
-        z-index: 9999;
+        box-shadow: 0 16px 48px rgba(0,0,0,0.22);
+        z-index: 99999 !important;
         max-height: 360px;
         overflow-y: auto;
         padding: 6px;

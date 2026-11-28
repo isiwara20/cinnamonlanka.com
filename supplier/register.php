@@ -720,7 +720,7 @@ unset($_SESSION['application_submitted']);
         <!-- LEFT COLUMN: Image Panel (Visible on Bigger Screens Only) -->
         <aside class="supplier-left-panel">
             <div class="supplier-img-box">
-                <img src="<?php echo BASE_URL; ?>assets/images/cinnamon-export-b2b.jpg" alt="Ceylon Cinnamon Export" class="supplier-hero-img" loading="lazy">
+                <img src="<?php echo BASE_URL; ?>assets/images/cinnamon-export-b2b.png" alt="Ceylon Cinnamon Export" class="supplier-hero-img" loading="lazy">
                 <div class="supplier-img-overlay">
                     <div class="supplier-img-title">Take Sri Lankan Craft &amp; Harvest to the World</div>
                     <div class="supplier-img-sub">Join verified Cinnamon Lanka producers exporting premium Ceylon products to global markets.</div>

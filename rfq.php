@@ -350,7 +350,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <!-- LEFT COLUMN: Brand & Capabilities Sidebar (Visible on Larger Screens Only) -->
         <aside class="rfq-left-sidebar">
             <div class="rfq-left-img-wrap">
-                <img src="<?php echo BASE_URL; ?>assets/images/cinnamon-export-b2b.jpg" alt="Ceylon Cinnamon B2B Export" class="rfq-left-img" loading="lazy">
+                <img src="<?php echo BASE_URL; ?>assets/images/cinnamon-export-b2b.png" alt="Ceylon Cinnamon B2B Export" class="rfq-left-img" loading="lazy">
                 <div class="rfq-img-overlay">
                     <span class="rfq-badge-origin">100% Pure Ceylon</span>
                     <div style="font-size:15px; font-weight:700; line-height:1.3;">True Ceylon Cinnamon (C. verum)</div>

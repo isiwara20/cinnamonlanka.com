@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/database.php';
 
 class SiteSettingsDAL {
     private $conn;
+    private static $cache = null;
 
     public function __construct() {
         $database = new Database();
@@ -10,35 +11,40 @@ class SiteSettingsDAL {
         if ($this->conn === null) {
             throw new Exception("Database connection failed.");
         }
+    }
 
-        $this->conn->exec("CREATE TABLE IF NOT EXISTS site_settings (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            setting_key VARCHAR(100) NOT NULL UNIQUE,
-            value TEXT NULL,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    private function ensureLoaded() {
+        if (self::$cache === null) {
+            self::$cache = [];
+            try {
+                $stmt = $this->conn->query("SELECT setting_key, value FROM site_settings");
+                if ($stmt) {
+                    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                        self::$cache[$row['setting_key']] = $row['value'];
+                    }
+                }
+            } catch (Throwable $t) {}
+        }
     }
 
     public function get($key, $default = '') {
-        $stmt = $this->conn->prepare("SELECT value FROM site_settings WHERE setting_key = :key");
-        $stmt->execute([':key' => $key]);
-        $row = $stmt->fetch();
-        return $row ? ($row['value'] ?? $default) : $default;
+        $this->ensureLoaded();
+        return array_key_exists($key, self::$cache) ? (self::$cache[$key] ?? $default) : $default;
     }
 
     public function set($key, $value) {
+        $this->ensureLoaded();
+        self::$cache[$key] = $value;
         $stmt = $this->conn->prepare("INSERT INTO site_settings (setting_key, value) VALUES (:key, :value) ON DUPLICATE KEY UPDATE value = :value2");
         return $stmt->execute([':key' => $key, ':value' => $value, ':value2' => $value]);
     }
 
     public function getAll() {
-        $stmt = $this->conn->prepare("SELECT * FROM site_settings ORDER BY setting_key ASC");
-        $stmt->execute();
-        $rows = $stmt->fetchAll();
-        $settings = [];
-        foreach ($rows as $row) {
-            $settings[$row['setting_key']] = $row['value'];
-        }
-        return $settings;
+        $this->ensureLoaded();
+        return self::$cache;
+    }
+
+    public static function clearCache() {
+        self::$cache = null;
     }
 }

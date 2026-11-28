@@ -186,11 +186,12 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     padding: 22px 18px;
     text-decoration: none;
     color: inherit;
-    transition: transform 0.2s ease, border-color 0.2s ease;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .etr-contact-quick-item:hover {
     transform: translateY(-2px);
-    border-color: #FFC7AD;
+    border-color: #B37812;
+    box-shadow: 0 18px 36px rgba(179, 120, 18, 0.12);
     color: inherit;
 }
 .etr-contact-quick-item > i {
@@ -203,18 +204,37 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     align-items: center;
     justify-content: center;
     font-size: 18px;
+    flex-shrink: 0;
+    transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+.etr-contact-quick-item:hover > i {
+    background: #B37812;
+    color: #fff;
+    transform: scale(1.05);
+}
+.etr-contact-quick-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
 }
 .etr-contact-quick-item strong {
     font-size: 15px;
     font-weight: 700;
     color: #1f1f1f;
+    line-height: 1.25;
 }
 .etr-contact-quick-item span,
 .etr-contact-quick-item a {
     font-size: 13px;
     color: #666;
-    line-height: 1.6;
+    line-height: 1.5;
     text-decoration: none;
+}
+.etr-contact-quick-email {
+    word-break: break-all;
+    font-size: 12.5px !important;
 }
 .etr-contact-quick-phones {
     display: flex;
@@ -223,12 +243,18 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     gap: 4px;
     width: 100%;
 }
+.etr-contact-quick-item .etr-contact-phone--compact,
 .etr-contact-quick-item .lumak-contact-phone--compact {
-    font-size: 12px;
-    justify-items: start;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #B37812;
+    text-decoration: none;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 3px;
 }
 .etr-contact-quick-item .etr-contact-quick-phones .hotline-num-seg {
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 700;
     color: #B37812;
 }
@@ -510,16 +536,34 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     min-height: 120px;
     resize: vertical;
 }
+.etr-contact-form .input-wrap {
+    position: relative;
+    width: 100%;
+}
+.etr-contact-form .input-wrap input,
+.etr-contact-form .form-group input {
+    width: 100%;
+    padding: 13px 16px 13px 44px !important;
+}
+.etr-contact-form .input-wrap .input-icon,
 .etr-contact-form .form-group .input-icon {
     position: absolute;
     left: 14px;
-    top: 39px;
+    top: 50%;
+    transform: translateY(-50%);
     color: #B37812;
     font-size: 14px;
     pointer-events: none;
     opacity: 0.85;
+    line-height: 1;
+    z-index: 2;
+    transition: color 0.2s ease, opacity 0.2s ease;
 }
-.etr-contact-form .form-group:focus-within .input-icon { color: #B37812; }
+.etr-contact-form .input-wrap:focus-within .input-icon,
+.etr-contact-form .form-group:focus-within .input-icon {
+    color: #96600A;
+    opacity: 1;
+}
 .etr-contact-form-actions {
     margin-top: 8px;
 }
@@ -718,16 +762,21 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     text-decoration: none;
     color: inherit;
     box-shadow: 0 12px 30px rgba(179, 120, 18, 0.06);
-    transition: transform 0.2s ease, border-color 0.2s ease;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
 }
 .etr-contact-help-card:hover {
-    border-color: #FFC7AD;
+    border-color: #B37812;
     transform: translateY(-2px);
+    box-shadow: 0 16px 36px rgba(179, 120, 18, 0.12);
     color: inherit;
 }
-.etr-contact-help-card i {
+.etr-contact-help-icon {
     width: 46px;
     height: 46px;
+    min-width: 46px;
     border-radius: 14px;
     display: inline-flex;
     align-items: center;
@@ -736,18 +785,32 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     color: #B37812;
     font-size: 18px;
     margin-bottom: 16px;
+    transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+.etr-contact-help-card:hover .etr-contact-help-icon {
+    background: #B37812;
+    color: #fff;
+    transform: scale(1.05);
+}
+.etr-contact-help-body {
+    flex: 1 1 auto;
+    width: 100%;
 }
 .etr-contact-help-card strong {
     display: block;
     font-size: 16px;
     font-weight: 700;
     color: #1f1f1f;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 .etr-contact-help-card span {
+    display: block;
     font-size: 13px;
     color: #666;
-    line-height: 1.75;
+    line-height: 1.6;
+}
+.etr-contact-help-arrow {
+    display: none;
 }
 .etr-contact-map-wrap {
     border-radius: 24px;
@@ -853,15 +916,83 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
 }
 @media (max-width: 992px) {
     .etr-contact-hero-grid,
-    .etr-contact-grid,
-    .etr-contact-help-grid,
-    .etr-contact-quick {
+    .etr-contact-grid {
         grid-template-columns: 1fr;
+    }
+    .etr-contact-quick-wrap {
+        margin-top: -24px;
+    }
+    .etr-contact-quick {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+    }
+    .etr-contact-quick-item {
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 14px !important;
+        padding: 16px 18px !important;
+        border-radius: 16px !important;
+    }
+    .etr-contact-quick-item > i {
+        width: 44px !important;
+        height: 44px !important;
+        min-width: 44px !important;
+        font-size: 17px !important;
+        margin-bottom: 0 !important;
+    }
+    .etr-contact-quick-content {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .etr-contact-help-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
     }
 }
 @media (max-width: 768px) {
     .etr-contact-hero {
         padding: 38px 0 34px !important;
+    }
+    .etr-contact-quick-wrap {
+        margin-top: -18px !important;
+        padding: 0 10px !important;
+    }
+    .etr-contact-quick {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+    .etr-contact-quick-item {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        gap: 8px !important;
+        padding: 14px 12px !important;
+        border-radius: 14px !important;
+        min-height: 102px;
+        box-shadow: 0 6px 18px rgba(179, 120, 18, 0.06) !important;
+    }
+    .etr-contact-quick-item > i {
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+        border-radius: 11px !important;
+        font-size: 15px !important;
+    }
+    .etr-contact-quick-item strong {
+        font-size: 13.5px !important;
+        line-height: 1.2 !important;
+    }
+    .etr-contact-quick-item span,
+    .etr-contact-quick-item a {
+        font-size: 11.5px !important;
+        line-height: 1.35 !important;
+    }
+    .etr-contact-quick-email {
+        font-size: 11px !important;
+        word-break: break-all !important;
+    }
+    .etr-contact-quick-item .etr-contact-phone--compact,
+    .etr-contact-quick-item .etr-contact-quick-phones .hotline-num-seg {
+        font-size: 11.5px !important;
     }
     .etr-contact-badge {
         font-size: 10px !important;
@@ -900,11 +1031,23 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     .form-group label {
         font-size: 12px !important;
     }
-    .form-group input,
     .form-group select,
     .form-group textarea {
         font-size: 13px !important;
         padding: 10px 14px !important;
+    }
+    .form-group select {
+        padding-right: 36px !important;
+    }
+    .etr-contact-form .input-wrap input,
+    .etr-contact-form .form-group input {
+        font-size: 13px !important;
+        padding: 11px 14px 11px 42px !important;
+    }
+    .etr-contact-form .input-wrap .input-icon,
+    .etr-contact-form .form-group .input-icon {
+        left: 13px;
+        font-size: 13.5px;
     }
     .etr-contact-btn-form {
         padding: 11px 20px !important;
@@ -912,11 +1055,81 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     }
     .etr-contact-form .form-row { grid-template-columns: 1fr; }
     .etr-contact-btn-form.submit { width: 100%; }
-    .etr-contact-help-card h3 {
-        font-size: 14px !important;
+    .etr-contact-help-grid {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
     }
-    .etr-contact-help-card p {
+    .etr-contact-help-card {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 14px !important;
+        padding: 14px 16px !important;
+        border-radius: 14px !important;
+        background: #fff !important;
+        border: 1px solid #FFE7D9 !important;
+        box-shadow: 0 4px 14px rgba(179, 120, 18, 0.05) !important;
+        text-decoration: none !important;
+        transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease !important;
+    }
+    .etr-contact-help-card:hover,
+    .etr-contact-help-card:active {
+        transform: translateY(-1px) !important;
+        border-color: #B37812 !important;
+        background: #FDFAF6 !important;
+    }
+    .etr-contact-help-icon {
+        width: 42px !important;
+        height: 42px !important;
+        min-width: 42px !important;
+        border-radius: 12px !important;
+        background: #FFF1E9 !important;
+        color: #B37812 !important;
+        font-size: 17px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex-shrink: 0 !important;
+        margin-bottom: 0 !important;
+    }
+    .etr-contact-help-body {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+    }
+    .etr-contact-help-card strong {
+        font-size: 14px !important;
+        font-weight: 700 !important;
+        color: #1E1510 !important;
+        margin-bottom: 2px !important;
+        line-height: 1.3 !important;
+        display: block !important;
+    }
+    .etr-contact-help-card span {
         font-size: 12px !important;
+        color: #666 !important;
+        line-height: 1.4 !important;
+        display: block !important;
+    }
+    .etr-contact-help-arrow {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 28px !important;
+        height: 28px !important;
+        min-width: 28px !important;
+        border-radius: 50% !important;
+        background: #FAF6EE !important;
+        color: #B37812 !important;
+        font-size: 11px !important;
+        flex-shrink: 0 !important;
+        transition: transform 0.2s, background 0.2s, color 0.2s !important;
+    }
+    .etr-contact-help-card:hover .etr-contact-help-arrow,
+    .etr-contact-help-card:active .etr-contact-help-arrow {
+        transform: translateX(2px) !important;
+        background: #B37812 !important;
+        color: #fff !important;
     }
     .etr-contact-cta h2 {
         font-size: 1.25rem !important;
@@ -930,6 +1143,57 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     }
 }
 @media (max-width: 480px) {
+    .etr-contact-quick {
+        gap: 8px !important;
+    }
+    .etr-contact-quick-item {
+        padding: 12px 10px !important;
+        border-radius: 12px !important;
+        min-height: 96px;
+    }
+    .etr-contact-quick-item > i {
+        width: 34px !important;
+        height: 34px !important;
+        min-width: 34px !important;
+        font-size: 14px !important;
+    }
+    .etr-contact-quick-item strong {
+        font-size: 12.5px !important;
+    }
+    .etr-contact-quick-item span,
+    .etr-contact-quick-item a {
+        font-size: 11px !important;
+    }
+    .etr-contact-quick-email {
+        font-size: 10px !important;
+    }
+    .etr-contact-help-card {
+        padding: 12px 14px !important;
+        gap: 12px !important;
+        border-radius: 12px !important;
+    }
+    .etr-contact-help-icon {
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+        font-size: 15px !important;
+    }
+    .etr-contact-help-card strong {
+        font-size: 13.5px !important;
+    }
+    .etr-contact-help-card span {
+        font-size: 11.5px !important;
+    }
+    .etr-contact-form .input-wrap input,
+    .etr-contact-form .form-group input {
+        padding: 10px 12px 10px 38px !important;
+        font-size: 12.5px !important;
+    }
+    .etr-contact-form .input-wrap .input-icon,
+    .etr-contact-form .form-group .input-icon {
+        left: 12px;
+        font-size: 13px;
+    }
     .etr-contact-hero {
         padding: 28px 0 24px !important;
     }
@@ -1013,34 +1277,42 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     <div class="etr-contact-quick">
         <div class="etr-contact-quick-item">
             <i class="fas fa-phone-alt"></i>
-            <strong>Call Us</strong>
-            <span class="etr-contact-quick-phones">
-                <?php foreach ($contactPhones as $contactPhone): ?>
-                <a href="tel:<?php echo preg_replace('/\s+/', '', $contactPhone); ?>" class="etr-contact-phone etr-contact-phone--compact" aria-label="Call <?php echo htmlspecialchars($contactPhone); ?>" data-turbo="false"><?php foreach (preg_split('/\s+/', $contactPhone, -1, PREG_SPLIT_NO_EMPTY) as $seg) { echo '<span class="hotline-num-seg">' . htmlspecialchars($seg) . '</span>'; } ?></a>
-                <?php endforeach; ?>
-                <?php if (empty($contactPhones)): ?>
-                <span>Add phone numbers in Admin → Site Settings</span>
-                <?php endif; ?>
-            </span>
+            <div class="etr-contact-quick-content">
+                <strong>Call Us</strong>
+                <span class="etr-contact-quick-phones">
+                    <?php foreach ($contactPhones as $contactPhone): ?>
+                    <a href="tel:<?php echo preg_replace('/\s+/', '', $contactPhone); ?>" class="etr-contact-phone etr-contact-phone--compact" aria-label="Call <?php echo htmlspecialchars($contactPhone); ?>" data-turbo="false"><?php foreach (preg_split('/\s+/', $contactPhone, -1, PREG_SPLIT_NO_EMPTY) as $seg) { echo '<span class="hotline-num-seg">' . htmlspecialchars($seg) . '</span>'; } ?></a>
+                    <?php endforeach; ?>
+                    <?php if (empty($contactPhones)): ?>
+                    <span>Add phone numbers in Admin → Site Settings</span>
+                    <?php endif; ?>
+                </span>
+            </div>
         </div>
         <?php if ($contactWhatsapp !== ''): ?>
         <a href="https://wa.me/<?php echo preg_replace('/\D+/', '', $contactWhatsapp); ?>" target="_blank" rel="noopener" class="etr-contact-quick-item">
             <i class="fab fa-whatsapp"></i>
-            <strong>WhatsApp</strong>
-            <span>Chat instantly</span>
+            <div class="etr-contact-quick-content">
+                <strong>WhatsApp</strong>
+                <span>Chat instantly</span>
+            </div>
         </a>
         <?php endif; ?>
         <?php if ($contactEmail !== ''): ?>
         <a href="mailto:<?php echo htmlspecialchars($contactEmail); ?>" class="etr-contact-quick-item">
             <i class="fas fa-envelope"></i>
-            <strong>Email</strong>
-            <span><?php echo htmlspecialchars($contactEmail); ?></span>
+            <div class="etr-contact-quick-content">
+                <strong>Email</strong>
+                <span class="etr-contact-quick-email"><?php echo htmlspecialchars($contactEmail); ?></span>
+            </div>
         </a>
         <?php endif; ?>
         <a href="<?php echo BASE_URL; ?>track-order.php" class="etr-contact-quick-item">
             <i class="fas fa-box"></i>
-            <strong>Track Order</strong>
-            <span>Check delivery status</span>
+            <div class="etr-contact-quick-content">
+                <strong>Track Order</strong>
+                <span>Check delivery status</span>
+            </div>
         </a>
     </div>
 </div>
@@ -1130,19 +1402,25 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="contactName">Full Name <span style="color:#ef4444;">*</span></label>
-                                <input type="text" id="contactName" name="name" placeholder="Your full name" required>
-                                <i class="fas fa-user input-icon"></i>
+                                <div class="input-wrap">
+                                    <input type="text" id="contactName" name="name" placeholder="Your full name" required>
+                                    <i class="fas fa-user input-icon"></i>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="contactPhone">Phone Number</label>
-                                <input type="tel" id="contactPhone" name="phone" placeholder="07X XXX XXXX">
-                                <i class="fas fa-phone-alt input-icon"></i>
+                                <div class="input-wrap">
+                                    <input type="tel" id="contactPhone" name="phone" placeholder="07X XXX XXXX">
+                                    <i class="fas fa-phone-alt input-icon"></i>
+                                </div>
                             </div>
                         </div>
                         <div class="form-group">
                             <label for="contactEmail">Email Address</label>
-                            <input type="email" id="contactEmail" name="email" placeholder="your@email.com">
-                            <i class="fas fa-envelope input-icon"></i>
+                            <div class="input-wrap">
+                                <input type="email" id="contactEmail" name="email" placeholder="your@email.com">
+                                <i class="fas fa-envelope input-icon"></i>
+                            </div>
                         </div>
                         <p style="margin:-6px 0 14px;font-size:11px;color:#888;line-height:1.5;">Provide your email and/or phone so we can send your enquiry reference number.</p>
                         <div class="form-group">
@@ -1158,8 +1436,10 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
                         </div>
                         <div class="form-group">
                             <label for="contactSubject">Subject</label>
-                            <input type="text" id="contactSubject" name="subject" placeholder="Brief summary of your message" required>
-                            <i class="fas fa-tag input-icon"></i>
+                            <div class="input-wrap">
+                                <input type="text" id="contactSubject" name="subject" placeholder="Brief summary of your message" required>
+                                <i class="fas fa-tag input-icon"></i>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label for="contactMessage">Message</label>
@@ -1207,19 +1487,28 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
         </div>
         <div class="etr-contact-help-grid">
             <a href="<?php echo BASE_URL; ?>faq.php" class="etr-contact-help-card">
-                <i class="fas fa-question-circle"></i>
-                <strong>FAQ</strong>
-                <span>Common questions about orders, shipping &amp; payments</span>
+                <div class="etr-contact-help-icon"><i class="fas fa-question-circle"></i></div>
+                <div class="etr-contact-help-body">
+                    <strong>FAQ</strong>
+                    <span>Common questions about orders, shipping &amp; payments</span>
+                </div>
+                <div class="etr-contact-help-arrow"><i class="fas fa-chevron-right"></i></div>
             </a>
             <a href="<?php echo BASE_URL; ?>shipping-policy.php" class="etr-contact-help-card">
-                <i class="fas fa-truck"></i>
-                <strong>Shipping Policy</strong>
-                <span>Delivery times, tracking &amp; worldwide shipping info</span>
+                <div class="etr-contact-help-icon"><i class="fas fa-truck"></i></div>
+                <div class="etr-contact-help-body">
+                    <strong>Shipping Policy</strong>
+                    <span>Delivery times, tracking &amp; worldwide shipping info</span>
+                </div>
+                <div class="etr-contact-help-arrow"><i class="fas fa-chevron-right"></i></div>
             </a>
             <a href="<?php echo BASE_URL; ?>refund-policy.php" class="etr-contact-help-card">
-                <i class="fas fa-undo-alt"></i>
-                <strong>Refund Policy</strong>
-                <span>Returns, exchanges &amp; refund process</span>
+                <div class="etr-contact-help-icon"><i class="fas fa-undo-alt"></i></div>
+                <div class="etr-contact-help-body">
+                    <strong>Refund Policy</strong>
+                    <span>Returns, exchanges &amp; refund process</span>
+                </div>
+                <div class="etr-contact-help-arrow"><i class="fas fa-chevron-right"></i></div>
             </a>
         </div>
         </section>

@@ -1,4 +1,5 @@
 <?php
+$isHomePage = true;
 $pageTitle = "Cinnamon Lanka - Your Trusted Online Shopping Destination";
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../dal/ProductDAL.php';
@@ -27,10 +28,13 @@ try {
 } catch (Exception $e) {}
 
 $pagePreloadImages = [];
-if (!empty($banners[0]['image'])) {
-    $pagePreloadImages[] = asset_image_url(ltrim($banners[0]['image'], '/'));
-} else {
-    $pagePreloadImages[] = asset_image_url('assets/images/pic02.png');
+$firstIsVid = !empty($banners[0]) && (($banners[0]['media_type'] ?? '') === 'video' || !empty($banners[0]['video_url']));
+if (!$firstIsVid) {
+    if (!empty($banners[0]['image'])) {
+        $pagePreloadImages[] = asset_image_url(ltrim($banners[0]['image'], '/'));
+    } else {
+        $pagePreloadImages[] = asset_image_url('assets/images/pic02.png');
+    }
 }
 
 require_once __DIR__ . '/partials/header.php';
@@ -102,99 +106,212 @@ try {
 /* Banner Section */
 .home-banner { position: relative; overflow: visible; background: linear-gradient(135deg, #FDFBF8 0%, #F8F3EA 50%, #FAF6EE 100%); width: 100%; padding-bottom: clamp(90px, 11vw, 120px); }
 .banner-viewport { width: 100%; overflow: hidden; position: relative; }
-.banner-slider { display: flex; align-items: flex-start; width: 100%; transition: transform 0.5s ease; will-change: transform; }
-.banner-slide { flex: 0 0 100%; flex-shrink: 0; position: relative; width: 100%; display: block; line-height: 0; background: #1E1510; }
-.banner-slide a { display: block; width: 100%; height: 100%; text-decoration: none; }
-.banner-slide img { width: 100%; height: auto; max-height: none; min-height: 0; display: block; }
-.banner-slide-video-wrap {
+.banner-slider { display: flex; align-items: flex-start; width: 100%; transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1); will-change: transform; }
+.banner-slide { flex: 0 0 100%; flex-shrink: 0; position: relative; width: 100%; display: block; line-height: normal; background: #160F0A; overflow: hidden; }
+.banner-slide-media-wrap {
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 6.2;
-    background: #1E1510;
+    min-height: 380px;
+    background: #160F0A;
     overflow: hidden;
+    display: flex;
+    align-items: center;
 }
-.banner-slide-video-wrap video {
+.banner-slide-media-wrap img,
+.banner-slide-img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
     display: block;
 }
-.banner-slide-video-wrap iframe {
+.banner-slide-media-wrap video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+}
+.banner-slide-media-wrap iframe {
     width: 100%;
     height: 100%;
     border: none;
     pointer-events: none;
 }
+.banner-slide-hitbox {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: block;
+    text-decoration: none;
+    cursor: pointer;
+}
 .banner-slide-overlay {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(30,21,16,0.45) 100%);
+    background: linear-gradient(90deg, rgba(14, 10, 6, 0.45) 0%, rgba(14, 10, 6, 0.20) 45%, rgba(0, 0, 0, 0.02) 80%),
+                linear-gradient(180deg, rgba(0, 0, 0, 0.02) 0%, rgba(10, 7, 4, 0.28) 100%);
     pointer-events: none;
-    z-index: 1;
+    z-index: 2;
 }
 .banner-slide-caption {
     position: absolute;
-    bottom: clamp(24px, 5vw, 60px);
-    left: clamp(20px, 5vw, 80px);
-    z-index: 2;
+    top: 50%;
+    transform: translateY(-50%);
+    left: clamp(24px, 6vw, 90px);
+    z-index: 4;
     color: #fff;
-    max-width: min(650px, 80vw);
-    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    max-width: min(680px, 86vw);
     pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
 }
-.banner-slide-caption h2 {
-    font-size: clamp(1.25rem, 3vw, 2.2rem);
-    font-weight: 800;
-    color: #FFF8EE;
-    margin: 0 0 8px;
-    line-height: 1.2;
-}
-.banner-slide-caption a.banner-cta-btn {
+.banner-slide-caption .banner-badge {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 18px;
+    gap: 7px;
+    background: rgba(179, 120, 18, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #FFFDF9;
+    padding: 6px 15px;
     border-radius: 999px;
-    background: #B37812;
-    color: #fff;
-    font-size: clamp(11.5px, 1.2vw, 13px);
+    font-size: clamp(10.5px, 0.95vw, 12px);
     font-weight: 700;
-    text-decoration: none;
-    box-shadow: 0 4px 14px rgba(179,120,18,0.4);
-    transition: background 0.2s, transform 0.2s;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.3);
 }
-.banner-slide-caption a.banner-cta-btn:hover {
-    background: #8C5B09;
+.banner-slide-caption h2,
+.banner-slide-caption .banner-title {
+    font-size: clamp(1.5rem, 3.2vw, 2.7rem);
+    font-weight: 800;
+    color: #FFFFFF;
+    line-height: 1.18;
+    margin: 0 0 10px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.9), 0 4px 20px rgba(0,0,0,0.7), 0 1px 3px rgba(0,0,0,1);
+    letter-spacing: -0.015em;
+}
+.banner-slide-caption .banner-subtitle {
+    font-size: clamp(13px, 1.25vw, 15.5px);
+    line-height: 1.55;
+    color: #FFFFFF;
+    margin: 0 0 18px;
+    max-width: 580px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.95), 0 1px 3px rgba(0,0,0,1);
+    font-weight: 500;
+}
+.banner-slide-caption .banner-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 24px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #D4AF37 0%, #B37812 50%, #8C5B09 100%);
+    color: #ffffff !important;
+    font-size: clamp(12px, 1.1vw, 13.5px);
+    font-weight: 700;
+    text-decoration: none !important;
+    box-shadow: 0 6px 20px rgba(179,120,18,0.45);
+    transition: all 0.25s ease;
+    border: 1px solid rgba(255,255,255,0.3);
+    cursor: pointer;
+}
+.banner-slide-caption .banner-cta-btn:hover {
     transform: translateY(-2px);
+    box-shadow: 0 8px 26px rgba(179,120,18,0.65);
+    background: linear-gradient(135deg, #E2C267 0%, #C2871F 50%, #96600A 100%);
 }
 
 @media (max-width: 992px) {
-    .banner-slide-video-wrap {
-        aspect-ratio: 16 / 8;
+    .banner-slide-media-wrap {
+        aspect-ratio: 16 / 8.5;
+        min-height: 360px;
     }
 }
 @media (max-width: 768px) {
-    .banner-slide-video-wrap {
-        aspect-ratio: 16 / 9;
-        min-height: 220px;
+    .home-banner {
+        padding-bottom: clamp(60px, 8vw, 85px);
+    }
+    .banner-slide-overlay {
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(10, 7, 4, 0.22) 50%, rgba(10, 7, 4, 0.40) 100%);
+    }
+    .banner-slide-media-wrap {
+        aspect-ratio: 16 / 10;
+        min-height: 340px;
+        max-height: 520px;
     }
     .banner-slide-caption {
-        bottom: 24px;
+        top: 48%;
+        transform: translateY(-50%);
+        bottom: auto;
         left: 20px;
+        right: 20px;
+        max-width: 90%;
+    }
+    .banner-slide-caption h2,
+    .banner-slide-caption .banner-title {
+        font-size: clamp(1.25rem, 4vw, 1.65rem);
+        margin-bottom: 6px;
+        line-height: 1.25;
+    }
+    .banner-slide-caption .banner-subtitle {
+        font-size: 12.5px;
+        margin-bottom: 12px;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .banner-slide-caption .banner-cta-btn {
+        padding: 8px 18px;
+        font-size: 12px;
     }
 }
 @media (max-width: 480px) {
-    .banner-slide-video-wrap {
-        aspect-ratio: 16 / 10;
-        min-height: 200px;
+    .home-banner {
+        padding-bottom: clamp(48px, 8vw, 70px);
     }
-    .banner-slide-caption h2 {
-        font-size: 1.1rem;
-        margin-bottom: 6px;
+    .banner-slide-overlay {
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.04) 0%, rgba(10, 7, 4, 0.20) 45%, rgba(10, 7, 4, 0.38) 100%);
     }
-    .banner-slide-caption a.banner-cta-btn {
-        padding: 6px 14px;
-        font-size: 11px;
+    .banner-slide-media-wrap {
+        aspect-ratio: 4 / 3;
+        min-height: 330px;
+    }
+    .banner-slide-caption {
+        top: 46%;
+        transform: translateY(-50%);
+        left: 18px;
+        right: 18px;
+        max-width: 94%;
+    }
+    .banner-slide-caption h2,
+    .banner-slide-caption .banner-title {
+        font-size: 1.22rem;
+        margin-bottom: 5px;
+    }
+    .banner-slide-caption .banner-subtitle {
+        font-size: 11.5px;
+        margin-bottom: 11px;
+        -webkit-line-clamp: 3;
+    }
+    .banner-slide-caption .banner-badge {
+        padding: 4px 11px;
+        font-size: 9.5px;
+        margin-bottom: 7px;
+    }
+    .banner-slide-caption .banner-cta-btn {
+        padding: 7px 16px;
+        font-size: 11.5px;
+    }
+    .banner-dots {
+        bottom: 14px;
     }
 }
 
@@ -1222,6 +1339,103 @@ try {
     .brands-all-img { max-height: none; width: 100%; height: auto; }
     .brands-card { padding: 16px 14px; }
 }
+
+/* ==========================================================================
+   Home Page High-Performance Scroll-Reveal & Micro-Animations
+   ========================================================================== */
+.anim-reveal {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+    transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1), transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+}
+.anim-reveal-scale {
+    opacity: 0;
+    transform: scale3d(0.94, 0.94, 1) translate3d(0, 20px, 0);
+    transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+}
+.anim-reveal-left {
+    opacity: 0;
+    transform: translate3d(-35px, 0, 0);
+    transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+}
+.anim-reveal-right {
+    opacity: 0;
+    transform: translate3d(35px, 0, 0);
+    transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+}
+.anim-active {
+    opacity: 1 !important;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1) !important;
+}
+
+/* Stagger children when parent enters viewport */
+.anim-stagger > * {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+    transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.anim-active.anim-stagger > *,
+.anim-active .anim-stagger > * {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+}
+.anim-active.anim-stagger > *:nth-child(1), .anim-active .anim-stagger > *:nth-child(1) { transition-delay: 0.05s; }
+.anim-active.anim-stagger > *:nth-child(2), .anim-active .anim-stagger > *:nth-child(2) { transition-delay: 0.12s; }
+.anim-active.anim-stagger > *:nth-child(3), .anim-active .anim-stagger > *:nth-child(3) { transition-delay: 0.19s; }
+.anim-active.anim-stagger > *:nth-child(4), .anim-active .anim-stagger > *:nth-child(4) { transition-delay: 0.26s; }
+.anim-active.anim-stagger > *:nth-child(5), .anim-active .anim-stagger > *:nth-child(5) { transition-delay: 0.33s; }
+.anim-active.anim-stagger > *:nth-child(6), .anim-active .anim-stagger > *:nth-child(6) { transition-delay: 0.40s; }
+.anim-active.anim-stagger > *:nth-child(7), .anim-active .anim-stagger > *:nth-child(7) { transition-delay: 0.47s; }
+.anim-active.anim-stagger > *:nth-child(8), .anim-active .anim-stagger > *:nth-child(8) { transition-delay: 0.54s; }
+
+/* Micro-interaction hover polish */
+.category-card {
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.category-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 16px 32px rgba(139, 69, 19, 0.14);
+}
+.mega-deal-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.mega-deal-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.1);
+}
+.skincare-trust-item {
+    transition: transform 0.28s ease, background-color 0.28s ease, box-shadow 0.28s ease;
+}
+.skincare-trust-item:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 24px rgba(139, 69, 19, 0.12);
+}
+.home-about-strip-item {
+    transition: transform 0.25s ease, background-color 0.25s ease;
+}
+.home-about-strip-item:hover {
+    transform: translateY(-3px);
+}
+.category-icon-item {
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.category-icon-item:hover {
+    transform: translateY(-4px) scale(1.04);
+}
+
+/* Accessibility: respect user preferences for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    .anim-reveal, .anim-reveal-scale, .anim-reveal-left, .anim-reveal-right,
+    .anim-stagger > * {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+}
 </style>
 
 <!-- Banner Slider -->
@@ -1233,68 +1447,73 @@ try {
             $isVid = ($banner['media_type'] ?? '') === 'video' || !empty($banner['video_url']);
             $vidSrc = trim($banner['video_url'] ?? '');
             $hasLink = !empty($banner['link']);
-            $bannerLink = $hasLink ? htmlspecialchars(strpos($banner['link'], 'http') === 0 ? $banner['link'] : BASE_URL . ltrim($banner['link'], '/')) : '';
+            $bannerLink = $hasLink ? htmlspecialchars(strpos($banner['link'], 'http') === 0 ? $banner['link'] : BASE_URL . ltrim($banner['link'], '/')) : BASE_URL . 'shop.php';
+
+            // Custom or fallback title, subtitle, button text
+            $bannerTitle = trim($banner['title'] ?? '');
+            $bannerSubtitle = trim($banner['subtitle'] ?? '');
+            $bannerButton = trim($banner['button_text'] ?? '') ?: 'Explore Now';
+            $bannerBadge = $isVid ? 'Watch Ceylon Artisan Craft' : 'Pure Ceylon Cinnamon';
+
+            if (empty($bannerTitle)) {
+                $bannerTitle = $isVid ? 'Authentic Ceylon Cinnamon Direct from Origin' : '100% Pure Ceylon Cinnamon & Spices';
+            }
+            if (empty($bannerSubtitle)) {
+                $bannerSubtitle = $isVid 
+                    ? 'Handcrafted quills, pure essential oils, and sustainably grown organic spices from certified Sri Lankan producers.' 
+                    : 'Ethically sourced and laboratory verified Ceylon spices delivered directly to your doorstep worldwide.';
+            }
         ?>
         <div class="banner-slide" data-media-type="<?php echo $isVid ? 'video' : 'image'; ?>">
-            <?php if ($isVid): ?>
-                <div class="banner-slide-video-wrap">
+            <div class="banner-slide-media-wrap">
+                <?php if ($isVid): ?>
                     <?php 
                     // Check if YouTube
                     if (preg_match('/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]+)/', $vidSrc, $ytMatches)):
                         $ytId = $ytMatches[1];
                     ?>
-                        <iframe src="https://www.youtube.com/embed/<?php echo $ytId; ?>?autoplay=1&mute=1&loop=1&playlist=<?php echo $ytId; ?>&controls=0&showinfo=0&rel=0&modestbranding=1" 
-                                allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                        <iframe src="https://www.youtube.com/embed/<?php echo $ytId; ?>?autoplay=1&mute=1&loop=1&playlist=<?php echo $ytId; ?>&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1" 
+                                allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen playsinline webkit-playsinline></iframe>
                     <?php 
                     // Check if Vimeo
                     elseif (preg_match('/vimeo\.com\/(?:video\/)?([0-9]+)/', $vidSrc, $vmMatches)):
                         $vmId = $vmMatches[1];
                     ?>
-                        <iframe src="https://player.vimeo.com/video/<?php echo $vmId; ?>?autoplay=1&muted=1&loop=1&background=1" 
-                                allow="autoplay; fullscreen" allowfullscreen></iframe>
+                        <iframe src="https://player.vimeo.com/video/<?php echo $vmId; ?>?autoplay=1&muted=1&loop=1&background=1&playsinline=1" 
+                                allow="autoplay; fullscreen; picture-in-picture" allowfullscreen playsinline webkit-playsinline></iframe>
                     <?php 
                     // Direct Video file (uploaded or direct URL)
                     else: 
                         $finalVidUrl = (strpos($vidSrc, 'http') === 0) ? $vidSrc : BASE_URL . ltrim($vidSrc, '/');
-                        $posterUrl = !empty($banner['image']) ? media_image_url($banner['image']) : '';
                     ?>
                         <video class="banner-autoplay-video" 
                                src="<?php echo htmlspecialchars($finalVidUrl); ?>" 
-                               <?php if ($posterUrl): ?>poster="<?php echo htmlspecialchars($posterUrl); ?>"<?php endif; ?>
-                               autoplay muted loop playsinline preload="auto">
+                               autoplay muted loop playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5" preload="auto">
                         </video>
                     <?php endif; ?>
-
-                    <div class="banner-slide-overlay"></div>
-
-                    <?php if (!empty($banner['title']) || $hasLink): ?>
-                    <div class="banner-slide-caption">
-                        <?php if (!empty($banner['title'])): ?>
-                            <h2><?php echo htmlspecialchars($banner['title']); ?></h2>
-                        <?php endif; ?>
-                        <?php if ($hasLink): ?>
-                            <a href="<?php echo $bannerLink; ?>" class="banner-cta-btn">
-                                Explore Now <i class="fas fa-arrow-right"></i>
-                            </a>
-                        <?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            <?php else: ?>
-                <?php if ($hasLink): ?><a href="<?php echo $bannerLink; ?>"><?php endif; ?>
-                <img src="<?php echo htmlspecialchars(media_image_url($banner['image'])); ?>"
-                     alt="<?php echo htmlspecialchars($banner['title'] ?? ''); ?>"
-                     <?php if ($idx === 0): ?>fetchpriority="high" loading="eager" decoding="sync"<?php else: ?>loading="lazy" decoding="async"<?php endif; ?>>
-                <?php if (!empty($banner['title'])): ?>
-                <div class="banner-slide-caption">
-                    <h2><?php echo htmlspecialchars($banner['title']); ?></h2>
-                    <?php if ($hasLink): ?>
-                        <span class="banner-cta-btn">Explore Now <i class="fas fa-arrow-right"></i></span>
-                    <?php endif; ?>
-                </div>
+                <?php else: ?>
+                    <img src="<?php echo htmlspecialchars(media_image_url($banner['image'])); ?>"
+                         alt="<?php echo htmlspecialchars($bannerTitle); ?>"
+                         class="banner-slide-img"
+                         <?php if ($idx === 0): ?>fetchpriority="high" loading="eager" decoding="sync"<?php else: ?>loading="lazy" decoding="async"<?php endif; ?>>
                 <?php endif; ?>
-                <?php if ($hasLink): ?></a><?php endif; ?>
-            <?php endif; ?>
+
+                <!-- Clickable Background Link Target -->
+                <a href="<?php echo $bannerLink; ?>" class="banner-slide-hitbox" aria-label="<?php echo htmlspecialchars($bannerTitle); ?>"></a>
+
+                <!-- High-contrast Protective Dark Gradient Overlay -->
+                <div class="banner-slide-overlay"></div>
+
+                <!-- Text Overlay on Image/Video -->
+                <div class="banner-slide-caption">
+                    <span class="banner-badge"><i class="fas <?php echo $isVid ? 'fa-play-circle' : 'fa-certificate'; ?>"></i> <?php echo htmlspecialchars($bannerBadge); ?></span>
+                    <h2 class="banner-title"><?php echo htmlspecialchars($bannerTitle); ?></h2>
+                    <p class="banner-subtitle"><?php echo htmlspecialchars($bannerSubtitle); ?></p>
+                    <a href="<?php echo $bannerLink; ?>" class="banner-cta-btn">
+                        <?php echo htmlspecialchars($bannerButton); ?> <i class="fas fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
         </div>
         <?php endforeach; ?>
         </div>
@@ -1387,9 +1606,9 @@ foreach ($categoryIconBarConfig as $cfg) {
 ?>
 
 <!-- Category Icon Bar (half over banner, half over content) -->
-<div class="category-icon-bar-section">
+<div class="category-icon-bar-section anim-reveal">
     <div class="container">
-        <div class="category-icon-bar">
+        <div class="category-icon-bar anim-stagger">
             <?php foreach ($iconBarItems as $item):
                 $href = !empty($item['link'])
                     ? BASE_URL . $item['link']
@@ -1413,7 +1632,7 @@ foreach ($categoryIconBarConfig as $cfg) {
 <?php if ($megaDealsEnabled && !empty($megaDeals)): ?>
 <section class="home-mega-deals">
     <div class="container">
-        <div class="mega-deals-header">
+        <div class="mega-deals-header anim-reveal">
             <div class="mega-title">
                 <i class="fas fa-fire fire-icon"></i>
                 <h2>Weekly Deals</h2>
@@ -1421,7 +1640,7 @@ foreach ($categoryIconBarConfig as $cfg) {
             </div>
             <a href="<?php echo BASE_URL; ?>shop.php?deals=hot-deals">View All <i class="fas fa-arrow-right"></i></a>
         </div>
-        <div class="mega-deals-grid">
+        <div class="mega-deals-grid anim-reveal anim-stagger">
             <?php foreach ($megaDeals as $deal): ?>
             <div class="mega-deal-card">
                 <div class="mega-deal-img-wrap">
@@ -1461,14 +1680,14 @@ foreach ($categoryIconBarConfig as $cfg) {
 <!-- Popular Categories -->
 <section class="home-categories">
     <div class="container">
-        <div class="home-section-title">
+        <div class="home-section-title anim-reveal">
             <span class="section-title-label">
                 <span class="home-section-icon collections" aria-hidden="true"><i class="fas fa-layer-group"></i></span>
                 Shop By Collection
             </span>
             <a href="<?php echo BASE_URL; ?>shop.php">View All Categories <i class="fas fa-arrow-right"></i></a>
         </div>
-        <div class="categories-grid">
+        <div class="categories-grid anim-reveal anim-stagger">
             <?php if (!empty($categories)): ?>
                 <?php foreach (array_slice($categories, 0, 4) as $cat):
                     $catIcon = resolve_category_icon($cat['name'] ?? '', $cat['slug'] ?? '', $categoryIconBarConfig);
@@ -1532,14 +1751,14 @@ foreach ($categoryIconBarConfig as $cfg) {
 <!-- Best Sellers -->
 <section class="home-products">
     <div class="container">
-        <div class="home-section-title">
+        <div class="home-section-title anim-reveal">
             <span class="section-title-label">
                 <span class="home-section-icon popular" aria-hidden="true"><i class="fas fa-fire"></i></span>
                 Popular Picks
             </span>
             <a href="<?php echo BASE_URL; ?>shop.php?view=all-products">View All Products <i class="fas fa-arrow-right"></i></a>
         </div>
-        <div class="products-grid">
+        <div class="products-grid anim-reveal anim-stagger">
             <?php
             $cardContext = ezymart_build_product_card_context($featuredProducts);
             foreach ($featuredProducts as $prod):
@@ -1558,7 +1777,7 @@ foreach ($categoryIconBarConfig as $cfg) {
 <section class="skincare-split" aria-label="Shop all categories">
     <div class="container">
         <div class="skincare-split-wrap">
-            <div class="skincare-split-content">
+            <div class="skincare-split-content anim-reveal-left">
                 <span class="skincare-split-tag">Direct from Southern Sri Lanka</span>
                 <h2>100% Pure Ceylon Cinnamon<br>&amp; Artisan Spices</h2>
                 <p class="skincare-split-lead">Handcrafted Alba &amp; C5 quills, organic ground cinnamon, steam-distilled essential oils, and single-estate Ceylon tea — exported directly to connoisseurs and wholesale buyers worldwide.</p>
@@ -1579,7 +1798,7 @@ foreach ($categoryIconBarConfig as $cfg) {
                     <?php endif; ?>
                 </div>
             </div>
-            <div class="skincare-split-media">
+            <div class="skincare-split-media anim-reveal-right">
                 <?php echo render_asset_image('assets/images/M01.png', [
                     'alt' => 'Pure Ceylon Cinnamon and Sri Lankan Spices',
                     'width' => 800,
@@ -1589,7 +1808,7 @@ foreach ($categoryIconBarConfig as $cfg) {
                 ]); ?>
             </div>
         </div>
-        <div class="skincare-split-trust">
+        <div class="skincare-split-trust anim-reveal anim-stagger">
             <a href="<?php echo BASE_URL; ?>shop.php?category=ceylon-cinnamon-quills" class="skincare-trust-item">
                 <div class="skincare-trust-icon"><i class="fas fa-leaf"></i></div>
                 <div class="skincare-trust-body">
@@ -1629,10 +1848,10 @@ foreach ($categoryIconBarConfig as $cfg) {
 <!-- About Preview -->
 <section class="home-about">
     <div class="container">
-        <div class="home-about-shell">
+        <div class="home-about-shell anim-reveal">
             <div class="home-about-panel">
                 <div class="home-about-panel-inner">
-                    <div class="home-about-copy">
+                    <div class="home-about-copy anim-reveal-left">
                         <p class="home-about-tag"><?php echo htmlspecialchars(store_owner_company()); ?></p>
                         <h2>About <em><?php echo htmlspecialchars(store_display_name()); ?></em></h2>
                         <p class="home-about-lead">Sri Lanka is the birthplace and premier global source of True Ceylon Cinnamon (Cinnamomum Verum). From our heritage plantations in Batapola, we hand-harvest and export genuine Ceylon cinnamon, rare Alba quills, organic powders, and pure essential oils directly to international buyers and households around the globe.</p>
@@ -1673,7 +1892,7 @@ foreach ($categoryIconBarConfig as $cfg) {
                     </div>
                 </div>
             </div>
-            <div class="home-about-photo">
+            <div class="home-about-photo anim-reveal-right">
                 <?php echo render_asset_image('assets/images/pic1..png', [
                     'alt' => 'Cinnamon Lanka Heritage Plantations',
                     'width' => 720,
@@ -1687,7 +1906,7 @@ foreach ($categoryIconBarConfig as $cfg) {
                 </div>
             </div>
         </div>
-        <div class="home-about-strip">
+        <div class="home-about-strip anim-reveal anim-stagger">
             <div class="home-about-strip-item">
                 <i class="fas fa-map-marker-alt"></i>
                 <div>
@@ -1724,10 +1943,10 @@ foreach ($categoryIconBarConfig as $cfg) {
 <?php if (!empty($testimonials)): ?>
 <section class="home-testimonials">
     <div class="container">
-        <div class="home-section-title">
+        <div class="home-section-title anim-reveal">
             <span>What Customers Say</span>
         </div>
-        <div class="testimonials-slider-wrap">
+        <div class="testimonials-slider-wrap anim-reveal-scale">
             <div class="testimonials-slider" id="testimonialsSlider">
                 <?php foreach ($testimonials as $t): ?>
                 <div class="testimonial-card">
@@ -1772,19 +1991,64 @@ setInterval(nextTestimonial, 4000);
 <!-- Banner Slider JS -->
 <script>
 (function() {
-var currentSlide = 0;
+    var currentSlide = 0;
     var sliderInterval = null;
+    var touchStartX = 0;
+    var touchEndX = 0;
+    var touchStartY = 0;
+    var touchEndY = 0;
+    var unlockAttached = false;
 
     function getBannerSlideCount() {
-    var slider = document.getElementById('bannerSlider');
+        var slider = document.getElementById('bannerSlider');
         if (!slider) return 0;
         return slider.querySelectorAll('.banner-slide').length;
-}
+    }
 
-function updateDots() {
+    function updateDots() {
         var dots = document.querySelectorAll('#bannerDots .banner-dot');
         dots.forEach(function(d, i) {
             d.classList.toggle('active', i === currentSlide);
+        });
+    }
+
+    function configureVideoElement(v) {
+        if (!v) return;
+        v.muted = true;
+        v.defaultMuted = true;
+        v.playsInline = true;
+        v.setAttribute('muted', '');
+        v.setAttribute('playsinline', '');
+        v.setAttribute('webkit-playsinline', 'true');
+        v.setAttribute('x5-playsinline', 'true');
+    }
+
+    function attachMobileInteractionUnlock() {
+        if (unlockAttached) return;
+        unlockAttached = true;
+
+        var unlockVideos = function() {
+            var slider = document.getElementById('bannerSlider');
+            if (slider) {
+                var slides = slider.querySelectorAll('.banner-slide');
+                if (slides[currentSlide]) {
+                    var v = slides[currentSlide].querySelector('video');
+                    if (v && v.paused) {
+                        configureVideoElement(v);
+                        v.play().catch(function(){});
+                    }
+                }
+            }
+            ['touchstart', 'touchend', 'click', 'scroll', 'pointerdown'].forEach(function(ev) {
+                window.removeEventListener(ev, unlockVideos, { capture: true, passive: true });
+                document.removeEventListener(ev, unlockVideos, { capture: true, passive: true });
+            });
+            unlockAttached = false;
+        };
+
+        ['touchstart', 'touchend', 'click', 'scroll', 'pointerdown'].forEach(function(ev) {
+            window.addEventListener(ev, unlockVideos, { capture: true, passive: true });
+            document.addEventListener(ev, unlockVideos, { capture: true, passive: true });
         });
     }
 
@@ -1795,12 +2059,14 @@ function updateDots() {
         slides.forEach(function(s, idx) {
             var v = s.querySelector('video');
             if (v) {
+                configureVideoElement(v);
                 if (idx === currentSlide) {
                     var p = v.play();
                     if (p !== undefined) {
                         p.catch(function() {
-                            v.muted = true;
-                            v.play();
+                            // Autoplay restricted on mobile/tablet browser policy
+                            configureVideoElement(v);
+                            attachMobileInteractionUnlock();
                         });
                     }
                 } else {
@@ -1848,7 +2114,65 @@ function updateDots() {
         currentSlide = 0;
         slider.style.transform = 'translate3d(0, 0, 0)';
         updateDots();
+
+        // Ensure all video elements on the page are prepared for mobile autoplay
+        slider.querySelectorAll('video').forEach(function(v) {
+            configureVideoElement(v);
+        });
+
         playCurrentSlideVideo();
+
+        // Mobile touch swipe gestures
+        if (!slider.dataset.touchInit) {
+            slider.dataset.touchInit = 'true';
+            slider.addEventListener('touchstart', function(e) {
+                if (e.touches && e.touches.length === 1) {
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+
+            slider.addEventListener('touchend', function(e) {
+                if (e.changedTouches && e.changedTouches.length === 1) {
+                    touchEndX = e.changedTouches[0].clientX;
+                    touchEndY = e.changedTouches[0].clientY;
+                    var dx = touchStartX - touchEndX;
+                    var dy = touchStartY - touchEndY;
+                    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 35) {
+                        if (dx > 0) {
+                            window.nextSlide();
+                        } else {
+                            window.prevSlide();
+                        }
+                    }
+                }
+            }, { passive: true });
+
+            // Mobile click-to-play fallback on active slide
+            slider.addEventListener('click', function(e) {
+                var v = slider.querySelector('.banner-slide:nth-child(' + (currentSlide + 1) + ') video');
+                if (v && v.paused) {
+                    configureVideoElement(v);
+                    v.play().catch(function(){});
+                }
+            });
+        }
+
+        // Viewport intersection: resume on scroll into view, pause when scrolled away on mobile
+        if ('IntersectionObserver' in window && !slider.dataset.observerInit) {
+            slider.dataset.observerInit = 'true';
+            var bannerSec = slider.closest('.home-banner') || slider;
+            var bannerObs = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (entry.isIntersecting) {
+                        playCurrentSlideVideo();
+                    } else {
+                        slider.querySelectorAll('video').forEach(function(v) { v.pause(); });
+                    }
+                });
+            }, { threshold: 0.2 });
+            bannerObs.observe(bannerSec);
+        }
 
         if (totalSlides > 1) {
             sliderInterval = setInterval(window.nextSlide, 5000);
@@ -1862,6 +2186,46 @@ function updateDots() {
         document.addEventListener('DOMContentLoaded', initBannerSlider);
     } else {
         initBannerSlider();
+    }
+
+    // High-performance scroll-reveal animations using IntersectionObserver
+    function initScrollAnimations() {
+        var animTargets = document.querySelectorAll('.anim-reveal, .anim-reveal-scale, .anim-reveal-left, .anim-reveal-right, .anim-stagger');
+        if (!animTargets.length) return;
+
+        if (!('IntersectionObserver' in window)) {
+            animTargets.forEach(function(el) { el.classList.add('anim-active'); });
+            return;
+        }
+
+        var observer = new IntersectionObserver(function(entries, obs) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('anim-active');
+                    obs.unobserve(entry.target);
+                }
+            });
+        }, {
+            root: null,
+            rootMargin: '0px 0px -40px 0px',
+            threshold: 0.12
+        });
+
+        animTargets.forEach(function(el) {
+            var rect = el.getBoundingClientRect();
+            if (rect.top <= (window.innerHeight || document.documentElement.clientHeight) * 0.90) {
+                el.classList.add('anim-active');
+            } else {
+                observer.observe(el);
+            }
+        });
+    }
+
+    document.addEventListener('turbo:load', initScrollAnimations);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initScrollAnimations);
+    } else {
+        initScrollAnimations();
     }
 })();
 </script>

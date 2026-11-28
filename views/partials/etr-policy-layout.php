@@ -27,7 +27,7 @@ if (!empty($policyCustomBanner) && is_file($policyBannerRoot . '/' . $policyCust
     $policyBannerPath = $policyCustomBanner;
 } else {
     foreach ([
-        'assets/images/cinnamon-export-b2b.jpg',
+        'assets/images/cinnamon-export-b2b.png',
         'assets/images/about/ezymart-about-banner.webp',
         'assets/images/about/ezymart-about-banner.png'
     ] as $candidate) {

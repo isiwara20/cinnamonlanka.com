@@ -541,7 +541,7 @@ require_once __DIR__ . '/views/partials/header.php';
 <!-- Hero -->
 <header class="track-hero has-banner">
     <div class="track-hero-media" aria-hidden="true">
-        <img src="<?php echo BASE_URL; ?>assets/images/cinnamon-export-b2b.jpg" alt="">
+        <img src="<?php echo BASE_URL; ?>assets/images/cinnamon-export-b2b.png" alt="">
     </div>
     <div class="track-hero-overlay" aria-hidden="true"></div>
     <div class="container">

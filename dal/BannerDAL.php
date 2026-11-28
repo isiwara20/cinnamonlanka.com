@@ -14,10 +14,12 @@ class BannerDAL {
         $this->conn->exec("CREATE TABLE IF NOT EXISTS banners (
             id INT AUTO_INCREMENT PRIMARY KEY,
             title VARCHAR(255) NULL,
+            subtitle VARCHAR(500) NULL,
             image VARCHAR(255) NOT NULL,
             video_url VARCHAR(500) NULL,
             media_type ENUM('image','video') DEFAULT 'image',
             link VARCHAR(255) NULL,
+            button_text VARCHAR(100) NULL DEFAULT 'Explore Now',
             sort_order INT DEFAULT 0,
             status ENUM('active','inactive') DEFAULT 'active',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -37,6 +39,20 @@ class BannerDAL {
                 $this->conn->exec("ALTER TABLE banners ADD COLUMN media_type ENUM('image','video') DEFAULT 'image' AFTER video_url");
             }
         } catch (Throwable $t) {}
+
+        try {
+            $cols = $this->conn->query("SHOW COLUMNS FROM banners LIKE 'subtitle'")->fetchAll();
+            if (empty($cols)) {
+                $this->conn->exec("ALTER TABLE banners ADD COLUMN subtitle VARCHAR(500) NULL AFTER title");
+            }
+        } catch (Throwable $t) {}
+
+        try {
+            $cols = $this->conn->query("SHOW COLUMNS FROM banners LIKE 'button_text'")->fetchAll();
+            if (empty($cols)) {
+                $this->conn->exec("ALTER TABLE banners ADD COLUMN button_text VARCHAR(100) NULL DEFAULT 'Explore Now' AFTER link");
+            }
+        } catch (Throwable $t) {}
     }
 
     public function getActive() {
@@ -51,27 +67,31 @@ class BannerDAL {
         return $stmt->fetchAll();
     }
 
-    public function create($title, $image, $link, $sortOrder, $videoUrl = null, $mediaType = 'image') {
-        $stmt = $this->conn->prepare("INSERT INTO banners (title, image, video_url, media_type, link, sort_order) VALUES (:title, :image, :video_url, :media_type, :link, :sort_order)");
+    public function create($title, $image, $link, $sortOrder, $videoUrl = null, $mediaType = 'image', $subtitle = null, $buttonText = 'Explore Now') {
+        $stmt = $this->conn->prepare("INSERT INTO banners (title, subtitle, image, video_url, media_type, link, button_text, sort_order) VALUES (:title, :subtitle, :image, :video_url, :media_type, :link, :button_text, :sort_order)");
         return $stmt->execute([
             ':title' => $title,
+            ':subtitle' => $subtitle,
             ':image' => $image,
             ':video_url' => $videoUrl,
             ':media_type' => $mediaType,
             ':link' => $link,
+            ':button_text' => $buttonText ?: 'Explore Now',
             ':sort_order' => (int)$sortOrder
         ]);
     }
 
-    public function updateMedia($id, $title, $image, $videoUrl, $mediaType, $link, $sortOrder) {
-        $stmt = $this->conn->prepare("UPDATE banners SET title = :title, image = :image, video_url = :video_url, media_type = :media_type, link = :link, sort_order = :sort_order WHERE id = :id");
+    public function updateMedia($id, $title, $image, $videoUrl, $mediaType, $link, $sortOrder, $subtitle = null, $buttonText = 'Explore Now') {
+        $stmt = $this->conn->prepare("UPDATE banners SET title = :title, subtitle = :subtitle, image = :image, video_url = :video_url, media_type = :media_type, link = :link, button_text = :button_text, sort_order = :sort_order WHERE id = :id");
         return $stmt->execute([
             ':id' => (int)$id,
             ':title' => $title,
+            ':subtitle' => $subtitle,
             ':image' => $image,
             ':video_url' => $videoUrl,
             ':media_type' => $mediaType,
             ':link' => $link,
+            ':button_text' => $buttonText ?: 'Explore Now',
             ':sort_order' => (int)$sortOrder
         ]);
     }

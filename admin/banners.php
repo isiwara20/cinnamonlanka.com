@@ -20,6 +20,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'uploa
 
     $mediaType = $_POST['media_type'] ?? 'image';
     $title = trim($_POST['title'] ?? '');
+    $subtitle = trim($_POST['subtitle'] ?? '');
+    $buttonText = trim($_POST['button_text'] ?? 'Explore Now');
     $link = trim($_POST['link'] ?? '');
     $sortOrder = (int)($_POST['sort_order'] ?? 0);
     $videoUrl = trim($_POST['video_url'] ?? '');
@@ -65,10 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'uploa
         }
 
         if (!empty($finalVideoPath)) {
-            if (empty($bannerImagePath)) {
-                $bannerImagePath = 'assets/images/cinnamon-export-b2b.jpg';
-            }
-            $bannerDAL->create($title, $bannerImagePath, $link, $sortOrder, $finalVideoPath, 'video');
+            $bannerImagePath = $bannerImagePath ?: '';
+            $bannerDAL->create($title, $bannerImagePath, $link, $sortOrder, $finalVideoPath, 'video', $subtitle, $buttonText);
             $uploadMessage = 'Video banner saved successfully!';
             $uploadType = 'success';
         } else if (empty($uploadMessage) || $uploadMessage === 'An error occurred while saving the banner.') {
@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'uploa
     } else {
         // Image banner
         if (!empty($bannerImagePath)) {
-            $bannerDAL->create($title, $bannerImagePath, $link, $sortOrder, null, 'image');
+            $bannerDAL->create($title, $bannerImagePath, $link, $sortOrder, null, 'image', $subtitle, $buttonText);
             $uploadMessage = 'Banner image uploaded successfully!';
             $uploadType = 'success';
         } else {
@@ -118,8 +118,8 @@ $banners = $bannerDAL->getAll();
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         .banner-video-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-        .banner-inputs-grid { display:grid; grid-template-columns:1.5fr 1fr 100px 120px; gap:14px; align-items:end; }
-        .banners-list-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:18px; }
+        .banner-inputs-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; align-items:end; }
+        .banners-list-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:18px; }
         @media (max-width: 768px) {
             .banner-video-grid, .banner-inputs-grid { grid-template-columns:1fr !important; }
             .banners-list-grid { grid-template-columns:1fr !important; }
@@ -206,10 +206,20 @@ $banners = $bannerDAL->getAll();
                         </div>
 
                         <!-- Common Metadata Inputs -->
-                        <div class="banner-inputs-grid">
+                        <div class="banner-inputs-grid" style="margin-bottom:12px;">
                             <div>
                                 <label style="display:block; font-size:12px; font-weight:600; color:#333; margin-bottom:6px;">Banner Title / Heading (optional)</label>
                                 <input type="text" name="title" placeholder="e.g. Pure Ceylon Cinnamon Harvest 2026" style="width:100%; padding:10px 14px; border:1.5px solid #e4e8f0; border-radius:10px; font-family:'Poppins',sans-serif; font-size:13px;">
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:600; color:#333; margin-bottom:6px;">Subtitle / Description (optional)</label>
+                                <input type="text" name="subtitle" placeholder="e.g. Sourced directly from certified Sri Lankan artisans" style="width:100%; padding:10px 14px; border:1.5px solid #e4e8f0; border-radius:10px; font-family:'Poppins',sans-serif; font-size:13px;">
+                            </div>
+                        </div>
+                        <div class="banner-inputs-grid">
+                            <div>
+                                <label style="display:block; font-size:12px; font-weight:600; color:#333; margin-bottom:6px;">CTA Button Text</label>
+                                <input type="text" name="button_text" value="Explore Now" placeholder="e.g. Explore Now, Shop Collection" style="width:100%; padding:10px 14px; border:1.5px solid #e4e8f0; border-radius:10px; font-family:'Poppins',sans-serif; font-size:13px;">
                             </div>
                             <div>
                                 <label style="display:block; font-size:12px; font-weight:600; color:#333; margin-bottom:6px;">Link URL (optional)</label>
@@ -272,12 +282,23 @@ $banners = $bannerDAL->getAll();
                         <div style="padding:14px 16px; flex-grow:1; display:flex; flex-direction:column; justify-content:space-between;">
                             <div>
                                 <strong style="font-size:13.5px; color:#1E1510; display:block; margin-bottom:4px;"><?php echo htmlspecialchars($b['title'] ?: 'Banner #' . $b['id']); ?></strong>
+                                <?php if (!empty($b['subtitle'])): ?>
+                                <p style="font-size:11.5px; color:#555; margin:0 0 6px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
+                                    <?php echo htmlspecialchars($b['subtitle']); ?>
+                                </p>
+                                <?php endif; ?>
                                 <?php if (!empty($b['video_url'])): ?>
-                                <span style="font-size:11px; color:#777; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-bottom:6px;">
-                                    <i class="fas fa-link" style="color:#B37812;"></i> <?php echo htmlspecialchars($b['video_url']); ?>
+                                <span style="font-size:11px; color:#777; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-bottom:4px;">
+                                    <i class="fas fa-video" style="color:#B37812;"></i> <?php echo htmlspecialchars($b['video_url']); ?>
                                 </span>
                                 <?php endif; ?>
-                                <div style="display:flex; align-items:center; gap:10px; margin-top:4px;">
+                                <?php if (!empty($b['link'])): ?>
+                                <span style="font-size:11px; color:#777; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-bottom:6px;">
+                                    <i class="fas fa-link" style="color:#B37812;"></i> <?php echo htmlspecialchars($b['link']); ?> 
+                                    <span style="color:#B37812; font-weight:600;">(<?php echo htmlspecialchars($b['button_text'] ?: 'Explore Now'); ?>)</span>
+                                </span>
+                                <?php endif; ?>
+                                <div style="display:flex; align-items:center; gap:10px; margin-top:6px;">
                                     <span style="font-size:11px; color:<?php echo $b['status'] === 'active' ? '#16a34a' : '#ef4444'; ?>; font-weight:700; background:<?php echo $b['status'] === 'active' ? '#ecfdf5' : '#fef2f2'; ?>; padding:3px 8px; border-radius:6px;">
                                         <i class="fas fa-circle" style="font-size:7px; vertical-align:middle; margin-right:3px;"></i> <?php echo ucfirst($b['status']); ?>
                                     </span>

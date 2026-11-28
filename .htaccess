@@ -63,5 +63,5 @@ DirectoryIndex index.php index.html
 # Rewrite rules
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /etrending.lk/
+    RewriteBase /cinnamonlanka.com/
 </IfModule>
