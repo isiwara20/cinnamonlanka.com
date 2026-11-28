@@ -16,19 +16,30 @@ class RfqController {
     }
 
     /**
+     * Safe redirect helper that works even if output was already started
+     */
+    private function redirect($url) {
+        if (!headers_sent()) {
+            header('Location: ' . $url);
+            exit;
+        }
+        echo '<script>window.location.href=' . json_encode($url) . ';</script>';
+        echo '<noscript><meta http-equiv="refresh" content="0;url=' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"></noscript>';
+        exit;
+    }
+
+    /**
      * Submit an RFQ from the customer/buyer facing page
      */
     public function submitCustomerRfq() {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            header('Location: ' . BASE_URL . 'rfq.php');
-            exit;
+            $this->redirect(BASE_URL . 'rfq.php');
         }
 
         // CSRF verification if session token exists
         if (isset($_POST['csrf_token']) && isset($_SESSION['csrf_token']) && !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
             $_SESSION['rfq_error'] = 'Invalid security token. Please try again.';
-            header('Location: ' . BASE_URL . 'rfq.php');
-            exit;
+            $this->redirect(BASE_URL . 'rfq.php');
         }
 
         $fullName = trim($_POST['full_name'] ?? '');
@@ -50,14 +61,12 @@ class RfqController {
 
         if (empty($fullName) || empty($email) || empty($country) || empty($productInterest) || empty($estimatedQuantity)) {
             $_SESSION['rfq_error'] = 'Please fill in all required fields (Name, Email, Country, Product Interest, Quantity).';
-            header('Location: ' . BASE_URL . 'rfq.php' . ($productId ? "?product_id={$productId}" : ''));
-            exit;
+            $this->redirect(BASE_URL . 'rfq.php' . ($productId ? "?product_id={$productId}" : ''));
         }
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $_SESSION['rfq_error'] = 'Please enter a valid email address.';
-            header('Location: ' . BASE_URL . 'rfq.php');
-            exit;
+            $this->redirect(BASE_URL . 'rfq.php');
         }
 
         $rfqData = [
@@ -85,12 +94,10 @@ class RfqController {
             $rfq = $this->rfqDAL->getById($rfqId);
             $rfqNumber = $rfq['rfq_number'] ?? "RFQ-{$rfqId}";
             $_SESSION['rfq_success'] = "Your wholesale RFQ ({$rfqNumber}) has been submitted successfully! Our export desk and verified suppliers will get back to you with official pricing and terms within 24-48 business hours.";
-            header('Location: ' . BASE_URL . 'rfq.php?success=1&rfq_number=' . urlencode($rfqNumber));
-            exit;
+            $this->redirect(BASE_URL . 'rfq.php?success=1&rfq_number=' . urlencode($rfqNumber));
         } else {
             $_SESSION['rfq_error'] = 'Failed to submit quote request. Please try again or contact us directly at info@cinnamonlanka.com.';
-            header('Location: ' . BASE_URL . 'rfq.php');
-            exit;
+            $this->redirect(BASE_URL . 'rfq.php');
         }
     }
 
@@ -100,13 +107,11 @@ class RfqController {
     public function submitSupplierQuote() {
         if (session_status() === PHP_SESSION_NONE) session_start();
         if (empty($_SESSION['supplier_id'])) {
-            header('Location: ' . BASE_URL . 'supplier/login.php');
-            exit;
+            $this->redirect(BASE_URL . 'supplier/login.php');
         }
 
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            header('Location: ' . BASE_URL . 'supplier/rfq.php');
-            exit;
+            $this->redirect(BASE_URL . 'supplier/rfq.php');
         }
 
         $rfqId = intval($_POST['rfq_id'] ?? 0);
@@ -117,16 +122,14 @@ class RfqController {
 
         if ($rfqId <= 0 || $quotedPrice <= 0) {
             $_SESSION['error'] = 'Invalid quotation price or RFQ ID.';
-            header('Location: ' . BASE_URL . 'supplier/rfq.php');
-            exit;
+            $this->redirect(BASE_URL . 'supplier/rfq.php');
         }
 
         $rfq = $this->rfqDAL->getById($rfqId);
         // Verify this RFQ is either unassigned or assigned to this supplier
         if ($rfq && (!empty($rfq['supplier_id']) && $rfq['supplier_id'] != $supplierId)) {
             $_SESSION['error'] = 'You are not authorized to quote on this RFQ.';
-            header('Location: ' . BASE_URL . 'supplier/rfq.php');
-            exit;
+            $this->redirect(BASE_URL . 'supplier/rfq.php');
         }
 
         $quoteData = [
@@ -143,8 +146,7 @@ class RfqController {
             $_SESSION['error'] = 'Failed to submit quote. Please try again.';
         }
 
-        header('Location: ' . BASE_URL . 'supplier/rfq.php');
-        exit;
+        $this->redirect(BASE_URL . 'supplier/rfq.php');
     }
 
     /**
@@ -153,8 +155,7 @@ class RfqController {
     public function updateAdminRfq() {
         if (session_status() === PHP_SESSION_NONE) session_start();
         if (empty($_SESSION['admin_logged_in']) && empty($_SESSION['is_admin'])) {
-            header('Location: ' . BASE_URL . 'admin/login.php');
-            exit;
+            $this->redirect(BASE_URL . 'admin/login.php');
         }
 
         $rfqId = intval($_POST['rfq_id'] ?? 0);
@@ -164,8 +165,7 @@ class RfqController {
 
         if ($rfqId <= 0 || empty($status)) {
             $_SESSION['admin_error'] = 'Missing RFQ ID or status.';
-            header('Location: ' . BASE_URL . 'admin/rfq.php');
-            exit;
+            $this->redirect(BASE_URL . 'admin/rfq.php');
         }
 
         // Map status to DB enum values if legacy values were passed
@@ -184,8 +184,7 @@ class RfqController {
             $_SESSION['admin_error'] = 'Failed to update RFQ status.';
         }
 
-        header('Location: ' . BASE_URL . 'admin/rfq.php');
-        exit;
+        $this->redirect(BASE_URL . 'admin/rfq.php');
     }
 }
 

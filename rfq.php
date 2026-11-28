@@ -4,14 +4,13 @@
  * Public customer-facing page to submit wholesale inquiries
  * Features responsive 2-column layout: Left-side brand image on large screens, hidden on smaller screens.
  */
-$pageTitle = 'Request Wholesale Quote (B2B RFQ) - Cinnamon Lanka';
 require_once __DIR__ . '/config/app.php';
-require_once __DIR__ . '/dal/ProductDAL.php';
-require_once __DIR__ . '/views/partials/header.php';
-require_once __DIR__ . '/views/partials/category-nav.php';
 
 // Feature gate check
 if (function_exists('is_feature_rfq_enabled') && !is_feature_rfq_enabled()) {
+    $pageTitle = 'Request Wholesale Quote (B2B RFQ) - Cinnamon Lanka';
+    require_once __DIR__ . '/views/partials/header.php';
+    require_once __DIR__ . '/views/partials/category-nav.php';
     ?>
     <div style="background:#FBF7F0; min-height:60vh; display:flex; align-items:center; justify-content:center; padding:60px 20px;">
         <div style="max-width:560px; width:100%; background:#ffffff; border:1px solid #EADBCE; border-radius:18px; padding:44px 32px; text-align:center; box-shadow:0 12px 32px rgba(30,21,16,0.06);">
@@ -37,6 +36,17 @@ if (function_exists('is_feature_rfq_enabled') && !is_feature_rfq_enabled()) {
     exit;
 }
 
+// Handle submission BEFORE any HTML output or header inclusion
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_once __DIR__ . '/controllers/RfqController.php';
+    $controller = new RfqController();
+    $controller->submitCustomerRfq();
+    exit;
+}
+
+// Data preparation for page render
+$pageTitle = 'Request Wholesale Quote (B2B RFQ) - Cinnamon Lanka';
+require_once __DIR__ . '/dal/ProductDAL.php';
 $productDAL = new ProductDAL();
 $productId = !empty($_GET['product_id']) ? (int)$_GET['product_id'] : null;
 $preselectedProduct = $productId ? $productDAL->getById($productId) : null;
@@ -47,12 +57,8 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Handle submission
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    require_once __DIR__ . '/controllers/RfqController.php';
-    $controller = new RfqController();
-    $controller->submitCustomerRfq();
-}
+require_once __DIR__ . '/views/partials/header.php';
+require_once __DIR__ . '/views/partials/category-nav.php';
 ?>
 
 <style>

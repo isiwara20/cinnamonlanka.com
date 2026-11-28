@@ -122,6 +122,7 @@ $rfqs = $rfqDAL->getBySupplier($supplierId);
         $buyerName = $rfq['buyer_name'] ?? $rfq['full_name'] ?? 'Buyer Inquiry';
         $productName = $rfq['product_name'] ?? $rfq['product_interest'] ?? $rfq['catalog_product_name'] ?? 'Ceylon Cinnamon Product';
         $volume = $rfq['target_quantity'] ?? $rfq['estimated_quantity'] ?? 'Bulk';
+        $unitLabel = !empty($rfq['unit']) ? $rfq['unit'] : 'kg';
         $unit = (!empty($rfq['unit']) && !str_contains((string)$volume, (string)$rfq['unit'])) ? ' ' . $rfq['unit'] : '';
     ?>
         <div id="rfq-modal-<?php echo $rfq['id']; ?>" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
@@ -153,18 +154,18 @@ $rfqs = $rfqDAL->getBySupplier($supplierId);
 
                     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
                         <div>
-                            <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Quoted Price (per <?php echo htmlspecialchars($rfq['unit']); ?>) <span style="color:#ef4444;">*</span></label>
-                            <input type="number" step="0.01" name="quoted_price" value="<?php echo htmlspecialchars($rfq['quoted_price'] ?? ''); ?>" required placeholder="e.g. 24.50" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                            <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Quoted Price (per <?php echo htmlspecialchars($unitLabel); ?>) <span style="color:#ef4444;">*</span></label>
+                            <input type="number" step="0.01" name="quoted_price" value="<?php echo htmlspecialchars((string)($rfq['quoted_price'] ?? '')); ?>" required placeholder="e.g. 24.50" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
                         </div>
                         <div>
                             <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Lead / Dispatch Time</label>
-                            <input type="text" name="quoted_lead_time" value="<?php echo htmlspecialchars($rfq['quoted_lead_time'] ?? '14 Business Days'); ?>" placeholder="e.g. 10-14 business days" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                            <input type="text" name="quoted_lead_time" value="<?php echo htmlspecialchars((string)($rfq['quoted_lead_time'] ?? '14 Business Days')); ?>" placeholder="e.g. 10-14 business days" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
                         </div>
                     </div>
 
                     <div style="margin-bottom:20px;">
                         <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Terms, Grade Confirmation & Export Packing Notes</label>
-                        <textarea name="supplier_notes" rows="3" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13.5px;" placeholder="Mention moisture level, packaging grade, certificate of origin readiness..."><?php echo htmlspecialchars($rfq['supplier_notes'] ?? ''); ?></textarea>
+                        <textarea name="supplier_notes" rows="3" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13.5px;" placeholder="Mention moisture level, packaging grade, certificate of origin readiness..."><?php echo htmlspecialchars((string)($rfq['supplier_notes'] ?? '')); ?></textarea>
                     </div>
 
                     <div style="display:flex; justify-content:flex-end; gap:10px;">

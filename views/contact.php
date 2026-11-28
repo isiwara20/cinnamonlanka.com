@@ -543,12 +543,12 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
 .etr-contact-form .input-wrap input,
 .etr-contact-form .form-group input {
     width: 100%;
-    padding: 13px 16px 13px 44px !important;
+    padding: 13px 16px 13px 48px !important;
 }
 .etr-contact-form .input-wrap .input-icon,
 .etr-contact-form .form-group .input-icon {
     position: absolute;
-    left: 14px;
+    left: 15px;
     top: 50%;
     transform: translateY(-50%);
     color: #B37812;
@@ -1186,12 +1186,12 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     }
     .etr-contact-form .input-wrap input,
     .etr-contact-form .form-group input {
-        padding: 10px 12px 10px 38px !important;
+        padding: 10px 12px 10px 42px !important;
         font-size: 12.5px !important;
     }
     .etr-contact-form .input-wrap .input-icon,
     .etr-contact-form .form-group .input-icon {
-        left: 12px;
+        left: 13px;
         font-size: 13px;
     }
     .etr-contact-hero {
