@@ -226,11 +226,15 @@ class InvoicePdfGenerator extends FPDF
         $this->SetX(18);
         $this->SetFont('Arial', '', 8);
         $this->SetTextColor(85, 85, 85);
+        $address1 = $order['address_1'] ?? $order['address'] ?? '';
+        $address2 = $order['address_2'] ?? '';
+        $addrStr = trim($address1 . (!empty($address2) ? ', ' . $address2 : ''));
+        $cityDistrict = trim(($order['city'] ?? '') . (!empty($order['district']) ? ', ' . $order['district'] : (!empty($order['state']) ? ', ' . $order['state'] : '')));
         $lines = array_filter([
             $order['email'] ?? '',
             $order['phone'] ?? '',
-            trim(($order['address_1'] ?? '') . ($order['address_2'] ? ', ' . $order['address_2'] : '')),
-            trim(($order['city'] ?? '') . ', ' . ($order['district'] ?? '')),
+            $addrStr,
+            $cityDistrict,
             $order['postal_code'] ?? '',
         ]);
         foreach ($lines as $line) {

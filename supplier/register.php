@@ -903,6 +903,14 @@ unset($_SESSION['application_submitted']);
                     </div>
                 </div>
 
+                <div class="form-group" style="margin-bottom:18px;">
+                    <label class="form-label">Upload Bank Account Document (Passbook / Statement Verification) <span class="req">*</span></label>
+                    <input type="file" name="bank_document" class="form-input" accept=".pdf,.jpg,.jpeg,.png" required>
+                    <span style="font-size:11.5px; color:#64748b; margin-top:4px; display:block;">
+                        Please upload a clear scan or photo (PDF, JPG, or PNG) of your bank passbook first page or bank account statement confirming the account holder name and account number.
+                    </span>
+                </div>
+
                 <div class="badge-info-box">
                     <i class="fas fa-info-circle" style="color:var(--cl-gold); margin-right:6px;"></i>
                     <strong>Transparent Financial Terms:</strong>
@@ -1054,6 +1062,30 @@ unset($_SESSION['application_submitted']);
         }
 
         if (form) {
+            // Client-side file size & extension pre-check
+            var fileInputs = form.querySelectorAll('input[type="file"]');
+            fileInputs.forEach(function(inp) {
+                inp.addEventListener('change', function() {
+                    if (this.files && this.files[0]) {
+                        var f = this.files[0];
+                        var maxBytes = 8 * 1024 * 1024; // 8MB limit
+                        if (f.size > maxBytes) {
+                            var sizeMb = (f.size / (1024 * 1024)).toFixed(1);
+                            alert("Selected file '" + f.name + "' is " + sizeMb + "MB, which exceeds the 8MB limit. Please compress your document or choose a smaller file.");
+                            this.value = '';
+                            return;
+                        }
+                        var ext = f.name.split('.').pop().toLowerCase();
+                        var allowed = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+                        if (!allowed.includes(ext)) {
+                            alert("Invalid document format for '" + f.name + "'. Only PDF, JPG, PNG, and WebP files are accepted.");
+                            this.value = '';
+                            return;
+                        }
+                    }
+                });
+            });
+
             form.addEventListener('submit', function(e) {
                 var pwd = pwdInput ? pwdInput.value : '';
                 var confirm = confirmInput ? confirmInput.value : '';
@@ -1070,6 +1102,13 @@ unset($_SESSION['application_submitted']);
                     alert('Passwords do not match. Please verify your confirm password.');
                     confirmInput.focus();
                     return false;
+                }
+
+                var btn = document.getElementById('btnSubmitSupplier');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right:8px;"></i> Uploading Documents & Submitting... Please wait';
+                    btn.style.opacity = '0.75';
                 }
             });
         }

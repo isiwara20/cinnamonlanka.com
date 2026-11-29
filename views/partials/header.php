@@ -109,10 +109,10 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         #page-wrapper{background:#fff}
         #site-chrome{--lumak-topbar-real:38px;--lumak-topbar-h:var(--lumak-topbar-real);--lumak-navbar-h:86px;--lumak-catnav-h:42px;--lumak-header-total-h:calc(var(--lumak-topbar-h) + var(--lumak-navbar-h) + var(--lumak-catnav-h));position:-webkit-sticky;position:sticky;top:0;left:0;right:0;z-index:1000;width:100%;background:#fff;box-shadow:0 2px 12px rgba(179,120,18,0.08)}
         #main-content{overflow-x:clip}
-        .top-bar-slot{height:var(--lumak-topbar-real);overflow:visible;transition:height .26s cubic-bezier(.4,0,.2,1);will-change:height}
+        .top-bar-slot{height:var(--lumak-topbar-real);overflow:visible;position:relative;z-index:200;transition:height .26s cubic-bezier(.4,0,.2,1);will-change:height}
         #site-chrome.is-scrolled .top-bar-slot{height:0;overflow:hidden}
         #site-chrome.is-scrolled{--lumak-topbar-h:0px}
-        .top-bar{background:#B37812;color:#fff;font-size:11.5px;padding:8px 0;height:var(--lumak-topbar-real);box-sizing:border-box;display:flex;align-items:center;position:relative;z-index:30;overflow:visible!important}
+        .top-bar{background:#B37812;color:#fff;font-size:11.5px;padding:8px 0;height:var(--lumak-topbar-real);box-sizing:border-box;display:flex;align-items:center;position:relative;z-index:200;overflow:visible!important}
         .top-bar-content{display:flex;justify-content:space-between;align-items:center;min-height:18px;width:100%;flex-wrap:nowrap!important;white-space:nowrap!important;position:relative;overflow:visible;gap:20px}
         .top-bar-left,.top-bar-right{display:flex;align-items:center;flex-wrap:nowrap!important;white-space:nowrap!important;gap:0;overflow:visible}
         .top-bar-left span,.top-bar-right a,.top-bar-right .top-link,.top-bar-right .language-indicator,.top-bar-right .currency-selector{display:flex;align-items:center;gap:5px;color:rgba(255,255,255,0.95);font-weight:500;text-decoration:none;white-space:nowrap!important;font-size:11.5px}
@@ -125,7 +125,7 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         .nav-content{display:flex;align-items:center;justify-content:space-between;gap:25px}
         .logo{display:flex;align-items:center;flex-shrink:0;text-decoration:none}
         .logo img{height:76px;max-height:80px;width:auto;display:block;object-fit:contain}
-        .currency-selector{position:relative;flex-shrink:0;white-space:nowrap;cursor:pointer}
+        .currency-selector{position:relative;z-index:210;flex-shrink:0;white-space:nowrap;cursor:pointer}
         #currentCurrency{display:inline-block;min-width:2.5em;text-align:left}
         .currency-dropdown{display:none!important;position:absolute;top:calc(100% + 6px);right:0;z-index:10005!important;min-width:190px;padding:6px;background:#ffffff!important;border:1px solid rgba(0,0,0,0.12);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.18)}
         .currency-dropdown.show{display:block!important}
@@ -984,7 +984,7 @@ if ($isCurrentHomePage):
     .lang-dropdown a:hover { background: #B37812 !important; color: #fff !important; }
 
     /* Currency Selector Dropdown */
-    .currency-selector { position: relative; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+    .currency-selector { position: relative; z-index: 210; cursor: pointer; display: flex; align-items: center; gap: 5px; }
     .currency-dropdown {
         display: none !important;
         position: absolute;
@@ -1020,7 +1020,7 @@ if ($isCurrentHomePage):
             width: 100%;
             justify-content: space-between;
         }
-        .top-bar-utils { display: flex; align-items: center; margin-left: auto; }
+        .top-bar-utils { display: flex; align-items: center; margin-left: auto; position: relative; z-index: 210; }
         .top-bar-track-link { font-size: 11px; }
     }
     </style>

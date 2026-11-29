@@ -36,9 +36,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $oldSupplier = $supplierDAL->getById($supplierId);
         $oldStatus = $oldSupplier['status'] ?? '';
 
+        // Handle optional document uploads by admin
+        require_once __DIR__ . '/../controllers/SupplierAuthController.php';
+        $docUpdates = [];
+        $upNic = handleSupplierFileUpload('admin_nic_doc', 'nic');
+        if ($upNic) $docUpdates['nic_doc_front'] = $upNic;
+        $upBr = handleSupplierFileUpload('admin_br_doc', 'br');
+        if ($upBr) $docUpdates['br_certificate_path'] = $upBr;
+        $upBank = handleSupplierFileUpload('admin_bank_doc', 'bank');
+        if ($upBank) $docUpdates['bank_document_path'] = $upBank;
+
+        if (!empty($docUpdates)) {
+            $supplierDAL->updateProfile($supplierId, $docUpdates);
+        }
+
         $ok = $supplierDAL->updateStatus($supplierId, $status, $notes, $commissionRate);
         if ($ok) {
             $message = "Supplier status updated to " . strtoupper(str_replace('_', ' ', $status));
+            if (!empty($docUpdates)) {
+                $message .= " and new verification document(s) saved.";
+            }
             $messageType = 'success';
 
             // Send notification email to supplier on status change (approval, under_review, suspended, rejected)
@@ -357,6 +374,14 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                                                     <?php else: ?>
                                                         <span style="color:#94a3b8; font-size:10.5px;">No BR</span>
                                                     <?php endif; ?>
+
+                                                    <?php if (!empty($bankDoc)): ?>
+                                                        <a href="<?php echo BASE_URL . $bankDoc; ?>" target="_blank" onclick="event.stopPropagation();" style="color:#16a34a; text-decoration:none; font-weight:500;">
+                                                            <i class="fas fa-university"></i> Bank Document
+                                                        </a>
+                                                    <?php else: ?>
+                                                        <span style="color:#94a3b8; font-size:10.5px;">No Bank Doc</span>
+                                                    <?php endif; ?>
                                                 </div>
                                             </td>
                                             <td style="padding:14px 18px;">
@@ -559,7 +584,7 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                     <i class="fas fa-clipboard-check" style="color:var(--admin-btn-color, #B37812);"></i> Admin Verification &amp; Settings Decision
                 </div>
 
-                <form method="POST" action="suppliers.php" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+                <form method="POST" action="suppliers.php" enctype="multipart/form-data" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
                     <input type="hidden" name="action" value="update_status">
                     <input type="hidden" name="supplier_id" id="modalSupplierId">
 
@@ -601,6 +626,30 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                     <div style="margin-bottom:20px;">
                         <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Compliance Feedback &amp; Verification Notes</label>
                         <textarea name="admin_notes" id="modalNotes" rows="3" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13px; font-family:inherit; background:#fff;" placeholder="If rejected or under review, enter reason (e.g. NIC blurry, missing BR certificate, bank account mismatch). The applicant can view this note upon logging in..."></textarea>
+                    </div>
+
+                    <!-- Admin Document Attachment / Override -->
+                    <div style="margin-bottom:20px; background:#fff; border:1px dashed #cbd5e1; border-radius:10px; padding:16px;">
+                        <span style="font-size:12.5px; font-weight:700; color:#334155; display:block; margin-bottom:6px;">
+                            <i class="fas fa-file-upload" style="color:var(--admin-btn-color, #B37812);"></i> Attach / Update Verification Documents (Admin Override)
+                        </span>
+                        <p style="font-size:11.5px; color:#64748b; margin-bottom:12px;">
+                            If the supplier submitted documents via WhatsApp or email, you can upload and attach them directly here:
+                        </p>
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                            <div>
+                                <label style="display:block; font-size:11.5px; font-weight:600; color:#475569; margin-bottom:4px;">Upload NIC / Passport</label>
+                                <input type="file" name="admin_nic_doc" accept=".pdf,.jpg,.jpeg,.png" style="font-size:11.5px; width:100%;">
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:11.5px; font-weight:600; color:#475569; margin-bottom:4px;">Upload BR Certificate</label>
+                                <input type="file" name="admin_br_doc" accept=".pdf,.jpg,.jpeg,.png" style="font-size:11.5px; width:100%;">
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:11.5px; font-weight:600; color:#475569; margin-bottom:4px;">Upload Bank Document</label>
+                                <input type="file" name="admin_bank_doc" accept=".pdf,.jpg,.jpeg,.png" style="font-size:11.5px; width:100%;">
+                            </div>
+                        </div>
                     </div>
 
                     <div style="display:flex; justify-content:flex-end; gap:12px;">
@@ -744,10 +793,11 @@ $suppliers = $supplierDAL->getAll($statusFilter);
         if (path) {
             card.className = 'sup-doc-card has-doc';
             var isPdf = path.toLowerCase().endsWith('.pdf');
+            var fileUrl = (path.startsWith('http://') || path.startsWith('https://')) ? path : (base + path.replace(/^\/+/, ''));
             icon.className = 'sup-doc-icon ' + (isPdf ? 'pdf' : 'img');
             icon.innerHTML = '<i class="fas ' + (isPdf ? 'fa-file-pdf' : 'fa-file-image') + '"></i>';
             badge.innerHTML = '<span style="color:#15803d; font-weight:600;"><i class="fas fa-check-circle"></i> Document Uploaded (' + (isPdf ? 'PDF File' : 'Image File') + ')</span>';
-            action.innerHTML = '<a href="' + base + path + '" target="_blank" class="sup-doc-btn"><i class="fas fa-external-link-alt"></i> View &amp; Inspect Document</a>';
+            action.innerHTML = '<a href="' + fileUrl + '" target="_blank" class="sup-doc-btn"><i class="fas fa-external-link-alt"></i> View &amp; Inspect Document</a>';
         } else {
             card.className = 'sup-doc-card no-doc';
             icon.className = 'sup-doc-icon none';
@@ -767,8 +817,9 @@ $suppliers = $supplierDAL->getAll($statusFilter);
             card.className = 'sup-doc-card has-doc';
             icon.className = 'sup-doc-icon img';
             icon.innerHTML = '<i class="fas fa-image"></i>';
+            var logoUrl = (path.startsWith('http://') || path.startsWith('https://')) ? path : (base + path.replace(/^\/+/, ''));
             badge.innerHTML = '<span style="color:#15803d; font-weight:600;"><i class="fas fa-check-circle"></i> Logo Uploaded</span>';
-            action.innerHTML = '<div style="display:flex; align-items:center; gap:8px;"><img src="' + base + path + '" style="height:32px; width:auto; border-radius:4px; border:1px solid #e2e8f0; object-fit:contain;"><a href="' + base + path + '" target="_blank" class="sup-doc-btn" style="padding:6px 10px; font-size:11.5px;"><i class="fas fa-external-link-alt"></i> View Logo</a></div>';
+            action.innerHTML = '<div style="display:flex; align-items:center; gap:8px;"><img src="' + logoUrl + '" style="height:32px; width:auto; border-radius:4px; border:1px solid #e2e8f0; object-fit:contain;"><a href="' + logoUrl + '" target="_blank" class="sup-doc-btn" style="padding:6px 10px; font-size:11.5px;"><i class="fas fa-external-link-alt"></i> View Logo</a></div>';
         } else {
             card.className = 'sup-doc-card no-doc';
             icon.className = 'sup-doc-icon none';

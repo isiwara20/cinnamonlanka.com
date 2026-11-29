@@ -311,6 +311,66 @@ function store_signature_url(): string
  *
  * @return array{ok:bool, path?:string, error?:string}
  */
+/**
+ * Safely detect MIME type of an uploaded file without crashing if PHP fileinfo extension is disabled.
+ */
+function lumak_detect_mime_type(string $filePath, ?string $originalName = null): string
+{
+    if (empty($filePath) || !is_file($filePath)) {
+        return '';
+    }
+
+    // 1. PHP Fileinfo extension (if enabled on server)
+    if (function_exists('finfo_open')) {
+        $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo) {
+            $mime = (string)@finfo_file($finfo, $filePath);
+            @finfo_close($finfo);
+            if (!empty($mime) && $mime !== 'application/octet-stream') {
+                return strtolower(trim($mime));
+            }
+        }
+    }
+
+    // 2. mime_content_type function
+    if (function_exists('mime_content_type')) {
+        $mime = (string)@mime_content_type($filePath);
+        if (!empty($mime) && $mime !== 'application/octet-stream') {
+            return strtolower(trim($mime));
+        }
+    }
+
+    // 3. getimagesize for images
+    if (function_exists('getimagesize')) {
+        $img = @getimagesize($filePath);
+        if (!empty($img['mime'])) {
+            return strtolower(trim($img['mime']));
+        }
+    }
+
+    // 4. Inspect magic bytes for PDF
+    $handle = @fopen($filePath, 'rb');
+    if ($handle) {
+        $header = fread($handle, 5);
+        fclose($handle);
+        if ($header === '%PDF-') {
+            return 'application/pdf';
+        }
+    }
+
+    // 5. Fallback based on extension
+    $filename = $originalName ?: basename($filePath);
+    $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    return match ($ext) {
+        'jpg', 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        'pdf' => 'application/pdf',
+        default => 'application/octet-stream'
+    };
+}
+
 function store_handle_brand_upload(string $field, string $prefix): array
 {
     if (empty($_FILES[$field]['tmp_name']) || !is_uploaded_file($_FILES[$field]['tmp_name'])) {
@@ -323,11 +383,7 @@ function store_handle_brand_upload(string $field, string $prefix): array
     }
 
     $allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : '';
-    if ($finfo) {
-        finfo_close($finfo);
-    }
+    $mime = lumak_detect_mime_type($file['tmp_name'], $file['name'] ?? null);
     if (!in_array($mime, $allowed, true)) {
         return ['ok' => false, 'error' => 'Please upload a JPG, PNG, or WebP image'];
     }

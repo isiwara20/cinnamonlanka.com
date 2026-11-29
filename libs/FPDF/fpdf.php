@@ -1486,20 +1486,21 @@ protected function _parsegif($file)
 
 protected function _parsewebp($file)
 {
-	// Extract info from a WebP file (via JPEG conversion)
-	if(!function_exists('imagejpeg'))
+	// Extract info from a WebP file (via PNG conversion to preserve alpha transparency)
+	if(!function_exists('imagepng'))
 		$this->Error('GD extension is required for WebP support');
 	if(!function_exists('imagecreatefromwebp'))
 		$this->Error('GD has no WebP support');
 	$im = imagecreatefromwebp($file);
 	if(!$im)
 		$this->Error('Missing or incorrect WebP file: '.$file);
-	$tmp = tempnam(sys_get_temp_dir(), 'jpg');
+	$tmp = tempnam(sys_get_temp_dir(), 'png');
 	if($tmp===false)
 		$this->Error('Could not create temp file');
-	if(!imagejpeg($im, $tmp))
+	imagesavealpha($im, true);
+	if(!imagepng($im, $tmp))
 		$this->Error('Could not save to file: '.$tmp);
-	$info = $this->_parsejpg($tmp);
+	$info = $this->_parsepng($tmp);
 	unlink($tmp);
 	return $info;
 }

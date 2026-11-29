@@ -80,6 +80,8 @@ ul {
 .top-bar-slot {
     height: var(--lumak-topbar-real, 38px);
     overflow: visible;
+    position: relative;
+    z-index: 200;
     transition: height 0.26s cubic-bezier(0.4, 0, 0.2, 1);
     will-change: height;
 }
@@ -105,7 +107,7 @@ ul {
     display: flex;
     align-items: center;
     position: relative;
-    z-index: 30;
+    z-index: 200;
     overflow: visible !important;
 }
 
@@ -182,6 +184,8 @@ ul {
     display: flex;
     align-items: center;
     flex-wrap: nowrap;
+    position: relative;
+    z-index: 210;
 }
 
 .top-bar-track-link i {
@@ -204,6 +208,7 @@ ul {
 
 .currency-selector {
     position: relative;
+    z-index: 210;
     cursor: pointer;
     user-select: none;
 }

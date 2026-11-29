@@ -231,20 +231,19 @@ function lumak_invoice_hex_to_rgb(string $hex): array
 
 function lumak_invoice_logo_path(): ?string
 {
-    if (!function_exists('asset_image_rel')) {
-        require_once __DIR__ . '/../config/app.php';
+    // Always use direct PNG (not WebP) so PDF generators (FPDF) preserve true alpha transparency
+    $path = realpath(__DIR__ . '/../assets/images/logobottom.png');
+    if ($path && is_file($path)) {
+        return $path;
     }
-    $rel = asset_image_rel('assets/images/logobottom.png');
-    $path = realpath(__DIR__ . '/../' . $rel);
-    return ($path && is_file($path)) ? $path : null;
+    $fallback = realpath(__DIR__ . '/../assets/images/logo.png');
+    return ($fallback && is_file($fallback)) ? $fallback : null;
 }
 
 function lumak_invoice_logo_url(): string
 {
-    if (!function_exists('absolute_asset_image_url')) {
-        require_once __DIR__ . '/../config/app.php';
-    }
-    return absolute_asset_image_url('assets/images/logobottom.png');
+    // Return direct transparent PNG for consistent invoice HTML, PDF, and email previews
+    return BASE_URL . 'assets/images/logobottom.png';
 }
 
 function lumak_invoice_number(array $order, ?array $settings = null): string
@@ -372,9 +371,9 @@ function lumak_invoice_render_html(array $order, array $items, ?array $settings 
     $showTagline = ($settings['show_company_tagline'] ?? '1') === '1';
 
     $addressLines = array_filter([
-        $order['address_1'] ?? '',
+        $order['address_1'] ?? $order['address'] ?? '',
         $order['address_2'] ?? '',
-        trim(($order['city'] ?? '') . ', ' . ($order['district'] ?? '')),
+        trim(($order['city'] ?? '') . (!empty($order['district']) ? ', ' . $order['district'] : (!empty($order['state']) ? ', ' . $order['state'] : ''))),
         $order['postal_code'] ?? '',
     ]);
 

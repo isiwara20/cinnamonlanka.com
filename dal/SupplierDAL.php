@@ -160,7 +160,8 @@ class SupplierDAL
         $fields = [];
         $params = [':id' => $id];
         $allowed = ['full_name', 'business_name', 'phone', 'address', 'district', 'logo',
-                    'bank_name', 'bank_branch', 'bank_account_holder', 'bank_account_number'];
+                    'bank_name', 'bank_branch', 'bank_account_holder', 'bank_account_number',
+                    'nic_doc_front', 'br_certificate_path', 'bank_document_path'];
         foreach ($allowed as $f) {
             if (array_key_exists($f, $data)) {
                 $fields[] = "`$f` = :$f";

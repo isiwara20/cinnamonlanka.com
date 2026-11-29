@@ -137,35 +137,61 @@ $supplier = $supplierDAL->getById($supplierId);
             <i class="fas fa-file-shield" style="color:var(--cl-gold); margin-right:8px;"></i> 3. Verification Documents on File
         </h4>
 
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:24px;">
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
-                <span style="font-size:12px; font-weight:600; color:#64748b;">NIC / Passport Document:</span>
-                <div style="margin-top:6px;">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-bottom:24px;">
+            <!-- DOC 1: NIC / PASSPORT -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px;">
+                <span style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:6px;">
+                    <i class="fas fa-id-card" style="color:var(--cl-gold);"></i> NIC / Passport Document:
+                </span>
+                <div style="margin-bottom:8px;">
                     <?php if (!empty($supplier['nic_doc_front'])): ?>
-                        <a href="<?php echo BASE_URL . $supplier['nic_doc_front']; ?>" onclick="showDocumentOverlay('NIC / Passport Document', '<?php echo BASE_URL . $supplier['nic_doc_front']; ?>', 'file'); return false;" style="color:var(--cl-gold); font-size:13.5px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-                            <i class="fas fa-file-image" style="font-size:16px;"></i> View Uploaded NIC Document
+                        <a href="<?php echo BASE_URL . $supplier['nic_doc_front']; ?>" onclick="showDocumentOverlay('NIC / Passport Document', '<?php echo BASE_URL . $supplier['nic_doc_front']; ?>', 'file'); return false;" style="color:var(--cl-gold); font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-file-check" style="color:#16a34a;"></i> View Uploaded NIC Document
                         </a>
                     <?php else: ?>
-                        <span style="font-size:13px; color:#94a3b8;">Not on file</span>
+                        <span style="font-size:12px; color:#dc2626; font-weight:600;"><i class="fas fa-exclamation-triangle"></i> Not on file (Action Required)</span>
                     <?php endif; ?>
                 </div>
+                <label style="display:block; font-size:11px; color:#64748b; margin-bottom:4px;"><?php echo !empty($supplier['nic_doc_front']) ? 'Replace NIC document:' : 'Upload NIC document (PDF/JPG/PNG):'; ?></label>
+                <input type="file" name="nic_document" accept=".pdf,.jpg,.jpeg,.png" style="font-size:12px; width:100%;">
             </div>
 
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
-                <span style="font-size:12px; font-weight:600; color:#64748b;">Business Registration (BR):</span>
-                <div style="margin-top:6px;">
-                    <?php if (!empty($supplier['br_certificate']) || !empty($supplier['br_certificate_path'])): 
-                        $brFile = !empty($supplier['br_certificate']) ? $supplier['br_certificate'] : $supplier['br_certificate_path'];
-                    ?>
-                        <a href="<?php echo BASE_URL . $brFile; ?>" onclick="showDocumentOverlay('Business Registration (BR) Certificate', '<?php echo BASE_URL . $brFile; ?>', 'file'); return false;" style="color:var(--cl-gold); font-size:13.5px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-                            <i class="fas fa-file-pdf" style="font-size:16px; color:#ef4444;"></i> View Uploaded BR Certificate
+            <!-- DOC 2: BR CERTIFICATE -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px;">
+                <span style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:6px;">
+                    <i class="fas fa-file-contract" style="color:var(--cl-gold);"></i> Business Registration (BR):
+                </span>
+                <div style="margin-bottom:8px;">
+                    <?php 
+                    $brFile = !empty($supplier['br_certificate']) ? $supplier['br_certificate'] : (!empty($supplier['br_certificate_path']) ? $supplier['br_certificate_path'] : '');
+                    if (!empty($brFile)): ?>
+                        <a href="<?php echo BASE_URL . $brFile; ?>" onclick="showDocumentOverlay('Business Registration (BR) Certificate', '<?php echo BASE_URL . $brFile; ?>', 'file'); return false;" style="color:var(--cl-gold); font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-file-pdf" style="color:#16a34a;"></i> View Uploaded BR Certificate
                         </a>
                     <?php else: ?>
-                        <a href="#" onclick="showDocumentOverlay('Individual Exemption Notice', '', 'info', 'Individual / Agricultural Grower Account: Business Registration (BR) certificate is not required for individual cinnamon farmers and cottage producers.'); return false;" style="color:#0284c7; font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                            <i class="fas fa-info-circle"></i> Individual (Not applicable)
-                        </a>
+                        <span style="font-size:12px; color:#64748b;"><i class="fas fa-info-circle"></i> Not on file (Optional for individual artisans)</span>
                     <?php endif; ?>
                 </div>
+                <label style="display:block; font-size:11px; color:#64748b; margin-bottom:4px;"><?php echo !empty($brFile) ? 'Replace BR certificate:' : 'Upload BR certificate (PDF/JPG/PNG):'; ?></label>
+                <input type="file" name="br_document" accept=".pdf,.jpg,.jpeg,.png" style="font-size:12px; width:100%;">
+            </div>
+
+            <!-- DOC 3: BANK ACCOUNT DOCUMENT -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px;">
+                <span style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:6px;">
+                    <i class="fas fa-university" style="color:var(--cl-gold);"></i> Bank Account Document (Passbook / Statement):
+                </span>
+                <div style="margin-bottom:8px;">
+                    <?php if (!empty($supplier['bank_document_path'])): ?>
+                        <a href="<?php echo BASE_URL . $supplier['bank_document_path']; ?>" onclick="showDocumentOverlay('Bank Account Document', '<?php echo BASE_URL . $supplier['bank_document_path']; ?>', 'file'); return false;" style="color:var(--cl-gold); font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-file-check" style="color:#16a34a;"></i> View Uploaded Bank Document
+                        </a>
+                    <?php else: ?>
+                        <span style="font-size:12px; color:#dc2626; font-weight:600;"><i class="fas fa-exclamation-triangle"></i> Not on file (Action Required)</span>
+                    <?php endif; ?>
+                </div>
+                <label style="display:block; font-size:11px; color:#64748b; margin-bottom:4px;"><?php echo !empty($supplier['bank_document_path']) ? 'Replace Bank document:' : 'Upload Passbook / Statement (PDF/JPG/PNG):'; ?></label>
+                <input type="file" name="bank_document" accept=".pdf,.jpg,.jpeg,.png" style="font-size:12px; width:100%;">
             </div>
         </div>
 

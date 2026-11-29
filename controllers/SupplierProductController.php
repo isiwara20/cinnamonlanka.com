@@ -39,9 +39,18 @@ function handleProductUpload(string $field): ?string
     }
 
     $allowed = ['image/jpeg', 'image/png', 'image/webp'];
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : '';
-    if ($finfo) finfo_close($finfo);
+    $mime = function_exists('lumak_detect_mime_type')
+        ? lumak_detect_mime_type($file['tmp_name'], $file['name'] ?? null)
+        : '';
+    if ($mime === '') {
+        if (function_exists('finfo_open')) {
+            $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+            $mime = $finfo ? (string)@finfo_file($finfo, $file['tmp_name']) : '';
+            if ($finfo) @finfo_close($finfo);
+        } elseif (function_exists('mime_content_type')) {
+            $mime = (string)@mime_content_type($file['tmp_name']);
+        }
+    }
 
     if (!in_array($mime, $allowed, true)) {
         return null;

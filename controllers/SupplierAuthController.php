@@ -8,43 +8,106 @@ require_once __DIR__ . '/../helpers/supplier_notifications.php';
 require_once __DIR__ . '/../services/AsyncMailQueue.php';
 
 if (!function_exists('handleSupplierFileUpload')) {
-    function handleSupplierFileUpload(string $field, string $prefix): ?string
+    function handleSupplierFileUpload(string $field, string $prefix, ?string &$error = null): ?string
     {
-        if (empty($_FILES[$field]['tmp_name']) || !is_uploaded_file($_FILES[$field]['tmp_name'])) {
+        if (!isset($_FILES[$field]) || !is_array($_FILES[$field])) {
             return null;
         }
+
         $file = $_FILES[$field];
-        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        $errorCode = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+
+        if ($errorCode === UPLOAD_ERR_NO_FILE || empty($file['name'])) {
             return null;
         }
 
-        $allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : '';
-        if ($finfo) finfo_close($finfo);
-
-        if (!in_array($mime, $allowed, true)) {
+        if ($errorCode !== UPLOAD_ERR_OK) {
+            $maxUpload = ini_get('upload_max_filesize') ?: '5M';
+            $error = match ($errorCode) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => "File '{$file['name']}' exceeds the server upload limit ({$maxUpload}). Please compress or choose a file under 5MB.",
+                UPLOAD_ERR_PARTIAL => "Upload of '{$file['name']}' was interrupted by network connection. Please try again.",
+                default => "Upload error ({$errorCode}) for '{$file['name']}'."
+            };
             return null;
         }
 
-        $ext = match ($mime) {
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-            'application/pdf' => 'pdf',
-            default => 'jpg'
+        if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+            $error = "Temporary upload validation failed for '{$file['name']}'.";
+            return null;
+        }
+
+        $origName = $file['name'] ?? '';
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+
+        // 1. Check MIME via helper if available
+        $mime = '';
+        if (function_exists('lumak_detect_mime_type')) {
+            $mime = lumak_detect_mime_type($file['tmp_name'], $origName);
+        }
+
+        // 2. Direct PDF magic bytes check (works on 100% of servers with zero extensions)
+        if (($mime === '' || $mime === 'application/octet-stream') && is_readable($file['tmp_name'])) {
+            $h = @fopen($file['tmp_name'], 'rb');
+            if ($h) {
+                $bytes = fread($h, 4);
+                fclose($h);
+                if ($bytes === '%PDF') {
+                    $mime = 'application/pdf';
+                }
+            }
+        }
+
+        // 3. Image validation via getimagesize if image extension
+        if (($mime === '' || $mime === 'application/octet-stream') && function_exists('getimagesize')) {
+            $img = @getimagesize($file['tmp_name']);
+            if (!empty($img['mime'])) {
+                $mime = strtolower($img['mime']);
+            }
+        }
+
+        // 4. Fallback to client provided type
+        if (($mime === '' || $mime === 'application/octet-stream') && !empty($file['type'])) {
+            $mime = strtolower(trim($file['type']));
+        }
+
+        $allowedExts = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+        $allowedMimes = [
+            'application/pdf', 'application/x-pdf', 'application/acrobat', 'applications/vnd.pdf', 'text/pdf',
+            'image/jpeg', 'image/pjpeg', 'image/jpg',
+            'image/png', 'image/x-png',
+            'image/webp'
+        ];
+
+        $isValidExt = in_array($ext, $allowedExts, true);
+        $isValidMime = in_array($mime, $allowedMimes, true) || $mime === '' || $mime === 'application/octet-stream';
+
+        if (!$isValidExt && !in_array($mime, $allowedMimes, true)) {
+            $error = "Invalid file type ('{$ext}'). Only PDF, JPG, PNG, and WebP documents are accepted.";
+            return null;
+        }
+
+        // Standardize clean output extension
+        $cleanExt = match ($ext) {
+            'pdf' => 'pdf',
+            'png' => 'png',
+            'webp' => 'webp',
+            default => ($mime === 'application/pdf' ? 'pdf' : 'jpg')
         };
 
         $dir = dirname(__DIR__) . '/assets/uploads/suppliers';
         if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
+            @mkdir($dir, 0777, true);
+            @chmod($dir, 0777);
         }
 
-        $filename = $prefix . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $filename = $prefix . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $cleanExt;
         $dest = $dir . '/' . $filename;
         if (move_uploaded_file($file['tmp_name'], $dest)) {
+            @chmod($dest, 0644);
             return 'assets/uploads/suppliers/' . $filename;
         }
+
+        $error = "Could not save uploaded document to server storage. Please verify folder permissions.";
         return null;
     }
 }
@@ -135,10 +198,29 @@ class SupplierAuthController
         }
 
         // Upload documents
-        $nicDoc = handleSupplierFileUpload('nic_document', 'nic') ?? handleSupplierFileUpload('nic_doc_front', 'nic_front');
-        $brDoc = handleSupplierFileUpload('br_document', 'br') ?? handleSupplierFileUpload('br_certificate', 'br_cert');
-        $bankDoc = handleSupplierFileUpload('bank_document', 'bank');
+        $nicError = null;
+        $nicDoc = handleSupplierFileUpload('nic_document', 'nic', $nicError) ?? handleSupplierFileUpload('nic_doc_front', 'nic_front', $nicError);
+        $brError = null;
+        $brDoc = handleSupplierFileUpload('br_document', 'br', $brError) ?? handleSupplierFileUpload('br_certificate', 'br_cert', $brError);
+        $bankError = null;
+        $bankDoc = handleSupplierFileUpload('bank_document', 'bank', $bankError);
         $logo = handleSupplierFileUpload('logo', 'logo');
+
+        if (empty($nicDoc)) {
+            $_SESSION['error'] = !empty($nicError)
+                ? "NIC / Passport upload failed: " . $nicError
+                : "Please upload a valid NIC / Passport verification document (PDF, JPG, or PNG).";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
+
+        if (empty($bankDoc)) {
+            $_SESSION['error'] = !empty($bankError)
+                ? "Bank Document upload failed: " . $bankError
+                : "Please upload your bank account verification document (Passbook / Statement) to complete registration.";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
 
         $data = [
             'type' => $type,
@@ -311,6 +393,19 @@ class SupplierAuthController
             if ($logo) {
                 $updateData['logo'] = $logo;
             }
+        }
+
+        $nicDoc = handleSupplierFileUpload('nic_document', 'nic') ?? handleSupplierFileUpload('nic_doc_front', 'nic_front');
+        if ($nicDoc) {
+            $updateData['nic_doc_front'] = $nicDoc;
+        }
+        $brDoc = handleSupplierFileUpload('br_document', 'br') ?? handleSupplierFileUpload('br_certificate', 'br_cert');
+        if ($brDoc) {
+            $updateData['br_certificate_path'] = $brDoc;
+        }
+        $bankDoc = handleSupplierFileUpload('bank_document', 'bank');
+        if ($bankDoc) {
+            $updateData['bank_document_path'] = $bankDoc;
         }
 
         $this->supplierDAL->updateProfile($sid, $updateData);

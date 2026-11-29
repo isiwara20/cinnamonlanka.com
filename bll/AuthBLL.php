@@ -56,7 +56,6 @@ class AuthBLL {
                 $_SESSION['admin_2fa_email'] = $admin['email'];
                 $_SESSION['admin_2fa_role'] = $admin['role'];
                 $_SESSION['admin_2fa_remember'] = (bool)$remember;
-                $_SESSION['admin_2fa_dev_code'] = $code; // for testing preview on localhost
 
                 return [
                     'success' => true,
