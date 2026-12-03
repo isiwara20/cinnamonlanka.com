@@ -18,6 +18,9 @@ class ProductDAL {
         try {
             $this->conn->exec("ALTER TABLE products ADD COLUMN cost_price DECIMAL(10,2) NULL AFTER original_price");
         } catch (\Exception $e) {}
+
+        require_once __DIR__ . '/../helpers/catalog_sync.php';
+        ezymart_ensure_sample_products_v2($this->conn);
     }
 
     public function getAll() {
