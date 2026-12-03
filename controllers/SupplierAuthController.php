@@ -121,6 +121,154 @@ class SupplierAuthController
         $this->supplierDAL = new SupplierDAL();
     }
 
+    private function jsonResponse(array $payload, int $status = 200): void
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    /**
+     * AJAX: Send 6-digit email verification OTP for supplier registration
+     */
+    public function sendEmailOtp(): void
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            $this->jsonResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
+        }
+
+        $email = strtolower(trim((string)($_POST['email'] ?? '')));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->jsonResponse(['success' => false, 'message' => 'Please enter a valid email address first.'], 400);
+        }
+
+        if ($this->supplierDAL->getByEmail($email)) {
+            $this->jsonResponse(['success' => false, 'message' => 'A supplier account with this email address already exists. Please log in instead.'], 409);
+        }
+
+        $now = time();
+        $otpState = $_SESSION['supplier_email_otp'] ?? null;
+        if (is_array($otpState) && ($otpState['email'] ?? '') === $email) {
+            $lastSent = (int)($otpState['last_sent'] ?? 0);
+            if ($now - $lastSent < 30) {
+                $wait = 30 - ($now - $lastSent);
+                $this->jsonResponse(['success' => false, 'message' => "Please wait {$wait} seconds before requesting another code."], 429);
+            }
+        }
+
+        $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $sent = ezymart_supplier_send_email_otp($email, $otp);
+        if (!$sent) {
+            $this->jsonResponse(['success' => false, 'message' => 'Could not send verification email right now. Please check your email address or try again shortly.'], 500);
+        }
+
+        $_SESSION['supplier_email_otp'] = [
+            'email' => $email,
+            'hash' => password_hash($otp, PASSWORD_DEFAULT),
+            'expires_at' => $now + 600,
+            'last_sent' => $now,
+            'attempts' => 0,
+        ];
+        unset($_SESSION['supplier_verified_email'], $_SESSION['supplier_verified_at']);
+
+        $this->jsonResponse([
+            'success' => true,
+            'message' => 'A 6-digit verification code has been sent to ' . $email . '.',
+        ]);
+    }
+
+    /**
+     * AJAX: Verify 6-digit email verification OTP for supplier registration
+     */
+    public function verifyEmailOtp(): void
+    {
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            $this->jsonResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
+        }
+
+        $email = strtolower(trim((string)($_POST['email'] ?? '')));
+        $code = preg_replace('/\D+/', '', trim((string)($_POST['code'] ?? '')));
+
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->jsonResponse(['success' => false, 'message' => 'Invalid email address.'], 400);
+        }
+        if (strlen($code) !== 6) {
+            $this->jsonResponse(['success' => false, 'message' => 'Please enter the 6-digit verification code.'], 400);
+        }
+
+        $otpState = $_SESSION['supplier_email_otp'] ?? null;
+        if (!is_array($otpState) || ($otpState['email'] ?? '') !== $email) {
+            $this->jsonResponse(['success' => false, 'message' => 'Please request a verification code for this email address first.'], 400);
+        }
+
+        if (time() > (int)($otpState['expires_at'] ?? 0)) {
+            $this->jsonResponse(['success' => false, 'message' => 'Verification code has expired. Please request a new code.'], 400);
+        }
+
+        $attempts = (int)($otpState['attempts'] ?? 0);
+        if ($attempts >= 5) {
+            $this->jsonResponse(['success' => false, 'message' => 'Too many failed attempts. Please request a new verification code.'], 429);
+        }
+
+        if (!password_verify($code, (string)($otpState['hash'] ?? ''))) {
+            $_SESSION['supplier_email_otp']['attempts'] = $attempts + 1;
+            $this->jsonResponse(['success' => false, 'message' => 'Incorrect verification code. Please check your inbox and try again.'], 400);
+        }
+
+        $_SESSION['supplier_verified_email'] = $email;
+        $_SESSION['supplier_verified_at'] = time();
+        unset($_SESSION['supplier_email_otp']);
+
+        $this->jsonResponse([
+            'success' => true,
+            'message' => 'Email address verified successfully.',
+            'email' => $email,
+        ]);
+    }
+
+    /**
+     * AJAX: Pre-check duplicate NIC/Passport or BR number during form entry
+     */
+    public function checkIdentityDuplicate(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            $this->jsonResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
+        }
+        $field = trim((string)($_POST['field'] ?? ''));
+        $value = trim((string)($_POST['value'] ?? ''));
+        if ($value === '') {
+            $this->jsonResponse(['success' => true, 'duplicate' => false]);
+        }
+
+        if ($field === 'nic' && $this->supplierDAL->findByNicOrPassport($value)) {
+            $this->jsonResponse([
+                'success' => true,
+                'duplicate' => true,
+                'message' => 'A supplier with this NIC / Passport Number is already registered in our system.',
+            ]);
+        }
+        if ($field === 'br' && $this->supplierDAL->findByBrNumber($value)) {
+            $this->jsonResponse([
+                'success' => true,
+                'duplicate' => true,
+                'message' => 'A supplier with this Business Registration (BR) Number is already registered in our system.',
+            ]);
+        }
+
+        $this->jsonResponse(['success' => true, 'duplicate' => false]);
+    }
+
     /**
      * Handle supplier registration submission
      */
@@ -146,6 +294,8 @@ class SupplierAuthController
         $address = trim($_POST['business_address'] ?? $_POST['address'] ?? '');
         $city = trim($_POST['city'] ?? '');
         $district = trim($_POST['district'] ?? '');
+        $province = trim($_POST['province'] ?? '');
+        $businessDescription = trim($_POST['business_description'] ?? $_POST['description'] ?? '');
         $nic = trim($_POST['nic_number'] ?? $_POST['nic_passport'] ?? '');
         $brNumber = trim($_POST['br_number'] ?? $_POST['business_reg_no'] ?? '');
 
@@ -164,6 +314,8 @@ class SupplierAuthController
             'business_address' => $address,
             'city' => $city,
             'district' => $district,
+            'province' => $province,
+            'business_description' => $businessDescription,
             'nic_number' => $nic,
             'br_number' => $brNumber,
             'bank_name' => trim($_POST['bank_name'] ?? ''),
@@ -173,8 +325,38 @@ class SupplierAuthController
         ];
 
         // Validations
-        if (empty($fullName) || empty($email) || empty($phone) || empty($password)) {
-            $_SESSION['error'] = "Please fill in all required personal and contact fields.";
+        if (empty($fullName) || empty($email) || empty($phone) || empty($password) || empty($district) || empty($province) || empty($nic)) {
+            $_SESSION['error'] = "Please fill in all required business, location, NIC/Passport, and contact fields.";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $_SESSION['error'] = "Please enter a valid email address.";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
+
+        // Accept local Sri Lankan numbers (e.g. 0771234567) or international numbers without requiring +94
+        $phoneDigits = preg_replace('/\D+/', '', $phone);
+        if (strlen($phoneDigits) < 9 || strlen($phoneDigits) > 15) {
+            $_SESSION['error'] = "Please enter a valid calling phone number (e.g. 077 123 4567; +94 country code is not required).";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
+        if ($whatsappNumber !== '') {
+            $waDigits = preg_replace('/\D+/', '', $whatsappNumber);
+            if (strlen($waDigits) < 9 || strlen($waDigits) > 15) {
+                $_SESSION['error'] = "Please enter a valid WhatsApp number (e.g. 077 123 4567; +94 country code is not required).";
+                header('Location: ' . BASE_URL . 'supplier/register.php');
+                exit;
+            }
+        }
+
+        // Enforce email OTP verification before registration completes
+        $verifiedEmail = strtolower(trim((string)($_SESSION['supplier_verified_email'] ?? '')));
+        if ($verifiedEmail === '' || strcasecmp($verifiedEmail, $email) !== 0) {
+            $_SESSION['error'] = "Please verify your email address using the 6-digit verification code before submitting your application.";
             header('Location: ' . BASE_URL . 'supplier/register.php');
             exit;
         }
@@ -193,6 +375,18 @@ class SupplierAuthController
 
         if ($this->supplierDAL->getByEmail($email)) {
             $_SESSION['error'] = "A supplier account with this email address already exists. Please log in instead.";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
+
+        if ($this->supplierDAL->findByNicOrPassport($nic)) {
+            $_SESSION['error'] = "A supplier account with this NIC / Passport Number already exists in our system.";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
+
+        if ($brNumber !== '' && $this->supplierDAL->findByBrNumber($brNumber)) {
+            $_SESSION['error'] = "A supplier account with this Business Registration (BR) Number already exists in our system.";
             header('Location: ' . BASE_URL . 'supplier/register.php');
             exit;
         }
@@ -227,13 +421,18 @@ class SupplierAuthController
             'full_name' => $fullName,
             'business_name' => $businessName,
             'email' => $email,
+            'email_verified' => 1,
+            'email_verified_at' => date('Y-m-d H:i:s', (int)($_SESSION['supplier_verified_at'] ?? time())),
             'phone' => $phone,
+            'whatsapp_number' => $whatsappNumber !== '' ? $whatsappNumber : $phone,
             'password' => $password,
             'nic_passport' => $nic,
             'business_reg_no' => $brNumber,
             'tin_no' => trim($_POST['tin_no'] ?? ''),
             'address' => $address,
             'district' => $district,
+            'province' => $province,
+            'business_description' => $businessDescription,
             'logo' => $logo,
             'bank_name' => trim($_POST['bank_name'] ?? ''),
             'bank_branch' => trim($_POST['bank_branch'] ?? ''),
@@ -248,7 +447,7 @@ class SupplierAuthController
 
         try {
             $supplierId = $this->supplierDAL->register($data);
-            unset($_SESSION['form_data']);
+            unset($_SESSION['form_data'], $_SESSION['supplier_verified_email'], $_SESSION['supplier_verified_at'], $_SESSION['supplier_email_otp']);
 
             // Fetch created supplier info for confirmation overlay
             $created = $this->supplierDAL->getById($supplierId);
@@ -378,8 +577,11 @@ class SupplierAuthController
             'full_name' => trim($_POST['full_name'] ?? ''),
             'business_name' => trim($_POST['business_name'] ?? ''),
             'phone' => trim($_POST['phone'] ?? ''),
+            'whatsapp_number' => trim($_POST['whatsapp_number'] ?? ''),
             'address' => trim($_POST['address'] ?? ''),
             'district' => trim($_POST['district'] ?? ''),
+            'province' => trim($_POST['province'] ?? ''),
+            'business_description' => trim($_POST['business_description'] ?? $_POST['description'] ?? ''),
             'bank_name' => trim($_POST['bank_name'] ?? ''),
             'bank_branch' => trim($_POST['bank_branch'] ?? ''),
             'bank_account_holder' => trim($_POST['bank_account_holder'] ?? ''),
@@ -572,19 +774,26 @@ class SupplierAuthController
 }
 
 // Handle direct access to controllers/SupplierAuthController.php?action=...
-$action = $_GET['action'] ?? $_POST['action'] ?? '';
-if (!empty($action)) {
-    $controller = new SupplierAuthController();
-    match ($action) {
-        'register' => $controller->register(),
-        'login' => $controller->login(),
-        'logout' => $controller->logout(),
-        'update_profile' => $controller->updateProfile(),
-        'forgot_password' => $controller->forgotPassword(),
-        'reset_password' => $controller->resetPassword(),
-        default => (function() {
-            header('Location: ' . BASE_URL . 'supplier/login.php');
-            exit;
-        })()
-    };
+$isDirectSupplierAuthRequest = !empty($_SERVER['SCRIPT_FILENAME'])
+    && realpath($_SERVER['SCRIPT_FILENAME']) === realpath(__FILE__);
+if ($isDirectSupplierAuthRequest) {
+    $action = $_GET['action'] ?? $_POST['action'] ?? '';
+    if (!empty($action)) {
+        $controller = new SupplierAuthController();
+        match ($action) {
+            'register' => $controller->register(),
+            'login' => $controller->login(),
+            'logout' => $controller->logout(),
+            'update_profile' => $controller->updateProfile(),
+            'forgot_password' => $controller->forgotPassword(),
+            'reset_password' => $controller->resetPassword(),
+            'send_email_otp' => $controller->sendEmailOtp(),
+            'verify_email_otp' => $controller->verifyEmailOtp(),
+            'check_identity' => $controller->checkIdentityDuplicate(),
+            default => (function() {
+                header('Location: ' . BASE_URL . 'supplier/login.php');
+                exit;
+            })()
+        };
+    }
 }

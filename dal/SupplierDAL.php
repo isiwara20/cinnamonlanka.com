@@ -15,6 +15,76 @@ class SupplierDAL
             throw new RuntimeException("Database connection failed in SupplierDAL");
         }
         $this->db = $conn;
+        $this->ensureSchema();
+    }
+
+    private function ensureSchema(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+
+        try {
+            $cols = [];
+            foreach ($this->db->query("SHOW COLUMNS FROM suppliers")->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $cols[strtolower((string)$c['Field'])] = true;
+            }
+            $alterStatements = [
+                'whatsapp_number' => "ALTER TABLE suppliers ADD COLUMN whatsapp_number VARCHAR(30) NULL AFTER phone",
+                'province' => "ALTER TABLE suppliers ADD COLUMN province VARCHAR(100) NULL AFTER district",
+                'business_description' => "ALTER TABLE suppliers ADD COLUMN business_description TEXT NULL AFTER province",
+                'email_verified' => "ALTER TABLE suppliers ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 0 AFTER email",
+                'email_verified_at' => "ALTER TABLE suppliers ADD COLUMN email_verified_at DATETIME NULL AFTER email_verified",
+                'bank_document_path' => "ALTER TABLE suppliers ADD COLUMN bank_document_path VARCHAR(255) NULL AFTER bank_account_number",
+                'custom_commission_rate' => "ALTER TABLE suppliers ADD COLUMN custom_commission_rate DECIMAL(5,2) NULL AFTER export_license_path",
+                'verified_at' => "ALTER TABLE suppliers ADD COLUMN verified_at DATETIME NULL AFTER admin_notes",
+            ];
+            foreach ($alterStatements as $col => $sql) {
+                if (!isset($cols[$col])) {
+                    try {
+                        $this->db->exec($sql);
+                    } catch (\Throwable $e) {
+                        // Ignore if already exists or lacks privileges
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+    }
+
+    public function findByNicOrPassport(string $nicPassport): ?array
+    {
+        $norm = strtoupper(preg_replace('/[\s\-]+/', '', trim($nicPassport)));
+        if ($norm === '') {
+            return null;
+        }
+        $stmt = $this->db->prepare(
+            "SELECT * FROM suppliers
+             WHERE UPPER(REPLACE(REPLACE(TRIM(COALESCE(nic_passport, '')), ' ', ''), '-', '')) = :norm
+             LIMIT 1"
+        );
+        $stmt->execute([':norm' => $norm]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    public function findByBrNumber(string $brNumber): ?array
+    {
+        $norm = strtoupper(preg_replace('/[\s\-\/]+/', '', trim($brNumber)));
+        if ($norm === '') {
+            return null;
+        }
+        $stmt = $this->db->prepare(
+            "SELECT * FROM suppliers
+             WHERE UPPER(REPLACE(REPLACE(REPLACE(TRIM(COALESCE(business_reg_no, '')), ' ', ''), '-', ''), '/', '')) = :norm
+             LIMIT 1"
+        );
+        $stmt->execute([':norm' => $norm]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
     }
 
     public function getById(int $id): ?array
@@ -87,19 +157,22 @@ class SupplierDAL
     {
         $code = $this->generateSupplierCode();
         $sql = "INSERT INTO suppliers (
-            supplier_code, type, full_name, business_name, email, phone, password,
-            nic_passport, business_reg_no, tin_no, address, district, logo,
+            supplier_code, type, full_name, business_name, email, email_verified, email_verified_at,
+            phone, whatsapp_number, password,
+            nic_passport, business_reg_no, tin_no, address, district, province, business_description, logo,
             bank_name, bank_branch, bank_account_holder, bank_account_number,
             bank_document_path, nic_doc_front, nic_doc_back, br_certificate_path, export_license_path,
             status
         ) VALUES (
-            :code, :type, :full_name, :business_name, :email, :phone, :password,
-            :nic_passport, :business_reg_no, :tin_no, :address, :district, :logo,
+            :code, :type, :full_name, :business_name, :email, :email_verified, :email_verified_at,
+            :phone, :whatsapp_number, :password,
+            :nic_passport, :business_reg_no, :tin_no, :address, :district, :province, :business_description, :logo,
             :bank_name, :bank_branch, :bank_account_holder, :bank_account_number,
             :bank_document_path, :nic_doc_front, :nic_doc_back, :br_certificate_path, :export_license_path,
             'pending_review'
         )";
 
+        $isEmailVerified = !empty($data['email_verified']) ? 1 : 0;
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
             ':code' => $code,
@@ -107,13 +180,18 @@ class SupplierDAL
             ':full_name' => trim($data['full_name'] ?? ''),
             ':business_name' => trim($data['business_name'] ?? $data['full_name'] ?? ''),
             ':email' => trim($data['email'] ?? ''),
+            ':email_verified' => $isEmailVerified,
+            ':email_verified_at' => $isEmailVerified ? ($data['email_verified_at'] ?? date('Y-m-d H:i:s')) : null,
             ':phone' => trim($data['phone'] ?? ''),
+            ':whatsapp_number' => trim($data['whatsapp_number'] ?? $data['phone'] ?? ''),
             ':password' => password_hash($data['password'], PASSWORD_DEFAULT),
             ':nic_passport' => trim($data['nic_passport'] ?? ''),
             ':business_reg_no' => trim($data['business_reg_no'] ?? ''),
             ':tin_no' => trim($data['tin_no'] ?? ''),
             ':address' => trim($data['address'] ?? ''),
             ':district' => trim($data['district'] ?? ''),
+            ':province' => trim($data['province'] ?? ''),
+            ':business_description' => trim($data['business_description'] ?? ''),
             ':logo' => $data['logo'] ?? null,
             ':bank_name' => trim($data['bank_name'] ?? ''),
             ':bank_branch' => trim($data['bank_branch'] ?? ''),
@@ -159,9 +237,9 @@ class SupplierDAL
     {
         $fields = [];
         $params = [':id' => $id];
-        $allowed = ['full_name', 'business_name', 'phone', 'address', 'district', 'logo',
+        $allowed = ['full_name', 'business_name', 'phone', 'whatsapp_number', 'address', 'district', 'province', 'business_description', 'logo',
                     'bank_name', 'bank_branch', 'bank_account_holder', 'bank_account_number',
-                    'nic_doc_front', 'br_certificate_path', 'bank_document_path'];
+                    'nic_doc_front', 'br_certificate_path', 'bank_document_path', 'email_verified', 'email_verified_at'];
         foreach ($allowed as $f) {
             if (array_key_exists($f, $data)) {
                 $fields[] = "`$f` = :$f";

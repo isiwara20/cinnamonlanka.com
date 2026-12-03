@@ -120,6 +120,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $settingsDAL->set('google_analytics_enabled', isset($_POST['google_analytics_enabled']) ? '1' : '0');
     $settingsDAL->set('google_analytics_id', trim($_POST['google_analytics_id'] ?? ''));
 
+    // Google reCAPTCHA v2 Settings (Contact Us)
+    $settingsDAL->set('recaptcha_enabled', isset($_POST['recaptcha_enabled']) ? '1' : '0');
+    $settingsDAL->set('recaptcha_site_key', trim($_POST['recaptcha_site_key'] ?? ''));
+    if (isset($_POST['recaptcha_secret_key'])) {
+        $rcSecret = trim($_POST['recaptcha_secret_key']);
+        if ($rcSecret !== '' && strpos($rcSecret, '••••') === false) {
+            $settingsDAL->set('recaptcha_secret_key', $rcSecret);
+        }
+    }
+
     // Social Login Settings (Google & Facebook)
     $settingsDAL->set('google_login_enabled', isset($_POST['google_login_enabled']) ? '1' : '0');
     $settingsDAL->set('google_client_id', trim($_POST['google_client_id'] ?? ''));
@@ -228,6 +238,9 @@ $smsAdminNewOrder = ($settings['sms_admin_new_order_enabled'] ?? '1') === '1';
 $smsAdminLowStock = ($settings['sms_admin_low_stock_enabled'] ?? '1') === '1';
 $gaEnabled = ($settings['google_analytics_enabled'] ?? '0') === '1';
 $gaMeasurementId = $settings['google_analytics_id'] ?? '';
+$recaptchaEnabled = ($settings['recaptcha_enabled'] ?? '1') === '1';
+$recaptchaSiteKey = $settings['recaptcha_site_key'] ?? '';
+$recaptchaSecretKey = $settings['recaptcha_secret_key'] ?? '';
 $adminButtonColor = $settings['admin_button_color'] ?? '#B37812';
 $adminSidebarColor = $settings['admin_sidebar_color'] ?? 'linear-gradient(180deg, #992E00 0%, #B37812 100%)';
 $seasonalTheme = $settings['seasonal_animation_theme'] ?? 'none';
@@ -890,6 +903,32 @@ $paymentProcessingFeeFixed = $settings['payment_processing_fee_fixed'] ?? '0.00'
                                 Tracking runs on the storefront only (not the admin panel).
                             </p>
                         </div>
+                    </div>
+
+                    <!-- Google reCAPTCHA (Contact Us Spam Protection) -->
+                    <div class="content-card" style="background:#fff; border:1px solid #eee; border-radius:14px; padding:28px; margin-bottom:20px;">
+                        <h3 style="font-size:15px; font-weight:700; color:#0d1137; margin-bottom:20px; padding-bottom:14px; border-bottom:1px solid #f0f0f0; display:flex; align-items:center; gap:8px;">
+                            <i class="fas fa-shield-alt" style="color:#B37812;"></i> Google reCAPTCHA v2 (Contact Us Form)
+                        </h3>
+                        <label style="display:flex; align-items:center; gap:10px; margin-bottom:18px; cursor:pointer;">
+                            <input type="checkbox" name="recaptcha_enabled" value="1" <?php echo $recaptchaEnabled ? 'checked' : ''; ?> style="width:18px; height:18px;">
+                            <span style="font-size:13px; font-weight:600; color:#333;">Enable Google reCAPTCHA verification on Contact Us form</span>
+                        </label>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label style="display:block; font-size:12px; font-weight:600; color:#333; margin-bottom:6px;">Site Key</label>
+                                <input type="text" name="recaptcha_site_key" value="<?php echo htmlspecialchars($recaptchaSiteKey); ?>" placeholder="6Lc..." style="<?php echo $inputStyle; ?>">
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label style="display:block; font-size:12px; font-weight:600; color:#333; margin-bottom:6px;">Secret Key</label>
+                                <input type="password" name="recaptcha_secret_key" value="<?php echo $recaptchaSecretKey !== '' ? '••••••••••••' : ''; ?>" placeholder="Paste reCAPTCHA Secret Key" autocomplete="off" style="<?php echo $inputStyle; ?>">
+                            </div>
+                        </div>
+                        <p style="font-size:11px; color:#6b7099; margin-top:10px; line-height:1.6;">
+                            Register your domain at <a href="https://www.google.com/recaptcha/admin/create" target="_blank" rel="noopener">Google reCAPTCHA Admin</a>,
+                            select <strong>reCAPTCHA v2 &rarr; "I'm not a robot" Checkbox</strong>, add your domain (e.g. <code>cinnamonlanka.com</code>),
+                            and paste both keys here. On localhost without keys, Google's test checkbox keys are used automatically.
+                        </p>
                     </div>
 
                     <!-- Portal Modules & Feature Management -->

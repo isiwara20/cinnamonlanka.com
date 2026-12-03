@@ -113,7 +113,7 @@ $firstFive = array_slice($navCategories, 0, 5);
         </div>
         <nav class="category-links">
             <a href="<?php echo BASE_URL; ?>" class="cat-link <?php echo ($activeNav ?? '') === 'home' ? 'active' : ''; ?>">Home</a>
-            <a href="<?php echo BASE_URL; ?>shop.php" class="cat-link <?php echo ($activeNav ?? '') === 'shop' ? 'active' : ''; ?>">Export Catalog</a>
+            <a href="<?php echo BASE_URL; ?>shop.php" class="cat-link <?php echo ($activeNav ?? '') === 'shop' ? 'active' : ''; ?>">Shop</a>
             <a href="<?php echo BASE_URL; ?>about.php" class="cat-link <?php echo ($activeNav ?? '') === 'about' ? 'active' : ''; ?>">About Us</a>
             <a href="<?php echo BASE_URL; ?>contact.php" class="cat-link <?php echo ($activeNav ?? '') === 'contact' ? 'active' : ''; ?>">Contact Us</a>
             <a href="<?php echo BASE_URL; ?>faq.php" class="cat-link <?php echo ($activeNav ?? '') === 'faq' ? 'active' : ''; ?>">FAQ</a>

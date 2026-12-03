@@ -424,27 +424,39 @@ INSERT INTO site_settings (setting_key, value) VALUES
 ('google_analytics_id', '')
 ON DUPLICATE KEY UPDATE value = VALUES(value);
 
--- Categories (Cinnamon & Spices)
+-- Categories (Cinnamon, Tea, Spices, Dehydrated Food, Herbal Care, Gift Packs)
 INSERT INTO categories (id, name, slug, status, sort_order) VALUES
-(1, 'Ceylon Cinnamon Quills', 'ceylon-cinnamon-quills', 'active', 1),
-(2, 'Pure Cinnamon Powder', 'pure-cinnamon-powder', 'active', 2),
-(3, 'Cinnamon Essential Oils', 'cinnamon-essential-oils', 'active', 3),
-(4, 'Cinnamon Tea & Infusions', 'cinnamon-tea-infusions', 'active', 4),
-(5, 'Ceylon Spices & Blends', 'ceylon-spices-blends', 'active', 5),
+(1, 'Ceylon Cinnamon', 'ceylon-cinnamon', 'active', 1),
+(2, 'Ceylon Tea', 'ceylon-tea', 'active', 2),
+(3, 'Ceylon Spices', 'ceylon-spices', 'active', 3),
+(4, 'Dehydrated Food', 'dehydrated-food', 'active', 4),
+(5, 'Herbal Care', 'herbal-care', 'active', 5),
 (6, 'Gift Packs & Hampers', 'gift-packs-hampers', 'active', 6)
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 -- Subcategories
 INSERT INTO subcategories (category_id, name, slug, status) VALUES
-(1, 'Alba Grade Quills', 'alba-grade-quills', 'active'),
-(1, 'C5 Special Quills', 'c5-special-quills', 'active'),
-(1, 'M4 Grade Quills', 'm4-grade-quills', 'active'),
-(2, 'Organic Cinnamon Powder', 'organic-cinnamon-powder', 'active'),
-(2, 'Bakers Grade Cinnamon', 'bakers-grade-cinnamon', 'active'),
-(3, 'Cinnamon Bark Oil', 'cinnamon-bark-oil', 'active'),
-(3, 'Cinnamon Leaf Oil', 'cinnamon-leaf-oil', 'active'),
-(4, 'Herbal Infusion Tea Bags', 'herbal-infusion-tea-bags', 'active'),
-(6, 'Luxury Gift Boxes', 'luxury-gift-boxes', 'active')
+(1, 'Cinnamon Quills', 'cinnamon-quills', 'active'),
+(1, 'Cinnamon Powder', 'cinnamon-powder', 'active'),
+(1, 'Cinnamon Tea', 'cinnamon-tea', 'active'),
+(1, 'Cinnamon Oil', 'cinnamon-oil', 'active'),
+(2, 'Black Tea', 'black-tea', 'active'),
+(2, 'Green Tea', 'green-tea', 'active'),
+(2, 'Flavored Tea', 'flavored-tea', 'active'),
+(2, 'Herbal Tea', 'herbal-tea', 'active'),
+(3, 'Pepper', 'pepper', 'active'),
+(3, 'Cloves', 'cloves', 'active'),
+(3, 'Cardamom', 'cardamom', 'active'),
+(3, 'Nutmeg', 'nutmeg', 'active'),
+(4, 'Fruit', 'dehydrated-fruit', 'active'),
+(4, 'Coconut', 'dehydrated-coconut', 'active'),
+(4, 'Vegetables', 'dehydrated-vegetables', 'active'),
+(4, 'Herbs', 'dehydrated-herbs', 'active'),
+(5, 'Soaps', 'herbal-soaps', 'active'),
+(5, 'Oils', 'herbal-oils', 'active'),
+(5, 'Skin Care', 'skin-care', 'active'),
+(6, 'Cinnamon Gift Pack', 'cinnamon-gift-pack', 'active'),
+(6, 'Herbal Care Gift Pack', 'herbal-care-gift-pack', 'active')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 -- Featured Cinnamon Products

@@ -72,6 +72,8 @@ if (!function_exists('ezymart_supplier_admin_alert_template')) {
         $email = htmlspecialchars($supplier['email'] ?? '');
         $phone = htmlspecialchars($supplier['phone'] ?? 'N/A');
         $district = htmlspecialchars($supplier['district'] ?? 'Sri Lanka');
+        $province = !empty($supplier['province']) ? htmlspecialchars($supplier['province']) : '';
+        $locationDisplay = $province !== '' ? ($district . ', ' . $province . ' Province') : $district;
         $type = htmlspecialchars(ucfirst($supplier['type'] ?? 'Business'));
 
         $rows = [
@@ -81,7 +83,7 @@ if (!function_exists('ezymart_supplier_admin_alert_template')) {
             ['Category', $type],
             ['Email Address', $email],
             ['Phone Number', $phone],
-            ['District / Region', $district],
+            ['District / Province', $locationDisplay],
             ['Verification Status', 'Pending Review', '#d97706'],
         ];
 
@@ -262,6 +264,51 @@ if (!function_exists('ezymart_supplier_notify_approval')) {
             $name,
             $subject,
             ezymart_supplier_approval_template($supplier, $adminNotes)
+        );
+    }
+}
+
+/**
+ * Supplier: Registration Email Verification OTP Template & Sender
+ */
+if (!function_exists('ezymart_supplier_email_otp_template')) {
+    function ezymart_supplier_email_otp_template(string $email, string $otp): string
+    {
+        $brand = htmlspecialchars(lumak_email_brand_name());
+        $safeOtp = htmlspecialchars($otp);
+        $safeEmail = htmlspecialchars($email);
+
+        $content = '<h2 style="margin:0 0 12px;font-size:22px;color:#96600A;text-align:center;">Verify Your Email Address</h2>'
+            . '<p style="margin:0 0 16px;font-size:14px;line-height:1.7;color:#555;text-align:center;">'
+            . 'Use the 6-digit verification code below to confirm <strong>' . $safeEmail . '</strong> for your ' . $brand . ' supplier registration.'
+            . '</p>'
+            . '<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin:20px 0;">'
+            . '<tr><td align="center">'
+            . '<div style="display:inline-block;padding:18px 34px;background:linear-gradient(135deg,#FDFBF8,#fff);border:2px dashed #B37812;border-radius:14px;text-align:center;">'
+            . '<p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.08em;">Email Verification Code</p>'
+            . '<p style="margin:0;font-size:32px;font-weight:800;color:#96600A;letter-spacing:0.22em;">' . $safeOtp . '</p>'
+            . '</div></td></tr></table>'
+            . '<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#666;text-align:center;">'
+            . 'This verification code expires in <strong>10 minutes</strong>. If you did not request this code, you can safely ignore this email.'
+            . '</p>';
+
+        return lumak_email_wrap('Supplier Email Verification', $content);
+    }
+}
+
+if (!function_exists('ezymart_supplier_send_email_otp')) {
+    function ezymart_supplier_send_email_otp(string $email, string $otp): bool
+    {
+        $email = trim($email);
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        $subject = 'Supplier Email Verification Code: ' . $otp . ' | ' . lumak_email_brand_name();
+        return lumak_send_html_mail(
+            $email,
+            null,
+            $subject,
+            ezymart_supplier_email_otp_template($email, $otp)
         );
     }
 }

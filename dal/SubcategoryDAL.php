@@ -43,6 +43,9 @@ class SubcategoryDAL {
         } catch (\Exception $e) {
             // Column already exists, ignore
         }
+
+        require_once __DIR__ . '/../helpers/catalog_sync.php';
+        ezymart_ensure_catalog_taxonomy_v2($this->conn);
     }
 
     public function getAll() {

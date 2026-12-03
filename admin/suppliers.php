@@ -29,60 +29,93 @@ if (function_exists('admin_flash_consume')) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_status') {
     $supplierId = (int)($_POST['supplier_id'] ?? 0);
     $status = trim($_POST['status'] ?? 'pending_review');
-    $commissionRate = (float)($_POST['commission_rate'] ?? 1.00);
+    $allowedStatuses = ['verified', 'under_review', 'pending_review', 'suspended', 'rejected'];
+    if (!in_array($status, $allowedStatuses, true)) {
+        $status = 'pending_review';
+    }
+    $commissionRate = is_numeric($_POST['commission_rate'] ?? null) ? (float)$_POST['commission_rate'] : 1.00;
     $notes = trim($_POST['admin_notes'] ?? '');
 
     if ($supplierId > 0) {
-        $oldSupplier = $supplierDAL->getById($supplierId);
-        $oldStatus = $oldSupplier['status'] ?? '';
+        try {
+            $oldSupplier = $supplierDAL->getById($supplierId);
+            $oldStatus = $oldSupplier['status'] ?? '';
 
-        // Handle optional document uploads by admin
-        require_once __DIR__ . '/../controllers/SupplierAuthController.php';
-        $docUpdates = [];
-        $upNic = handleSupplierFileUpload('admin_nic_doc', 'nic');
-        if ($upNic) $docUpdates['nic_doc_front'] = $upNic;
-        $upBr = handleSupplierFileUpload('admin_br_doc', 'br');
-        if ($upBr) $docUpdates['br_certificate_path'] = $upBr;
-        $upBank = handleSupplierFileUpload('admin_bank_doc', 'bank');
-        if ($upBank) $docUpdates['bank_document_path'] = $upBank;
+            // Handle optional document uploads by admin
+            require_once __DIR__ . '/../controllers/SupplierAuthController.php';
+            $docUpdates = [];
+            $uploadErrors = [];
+            $upErr = null;
+            $upNic = handleSupplierFileUpload('admin_nic_doc', 'nic', $upErr);
+            if ($upNic) $docUpdates['nic_doc_front'] = $upNic;
+            elseif ($upErr) $uploadErrors[] = $upErr;
 
-        if (!empty($docUpdates)) {
-            $supplierDAL->updateProfile($supplierId, $docUpdates);
-        }
+            $upErr = null;
+            $upBr = handleSupplierFileUpload('admin_br_doc', 'br', $upErr);
+            if ($upBr) $docUpdates['br_certificate_path'] = $upBr;
+            elseif ($upErr) $uploadErrors[] = $upErr;
 
-        $ok = $supplierDAL->updateStatus($supplierId, $status, $notes, $commissionRate);
-        if ($ok) {
-            $message = "Supplier status updated to " . strtoupper(str_replace('_', ' ', $status));
+            $upErr = null;
+            $upBank = handleSupplierFileUpload('admin_bank_doc', 'bank', $upErr);
+            if ($upBank) $docUpdates['bank_document_path'] = $upBank;
+            elseif ($upErr) $uploadErrors[] = $upErr;
+
             if (!empty($docUpdates)) {
-                $message .= " and new verification document(s) saved.";
+                $supplierDAL->updateProfile($supplierId, $docUpdates);
             }
-            $messageType = 'success';
 
-            // Send notification email to supplier on status change (approval, under_review, suspended, rejected)
-            $updatedSupplier = $supplierDAL->getById($supplierId);
-            if ($updatedSupplier && $status !== $oldStatus) {
-                require_once __DIR__ . '/../helpers/supplier_notifications.php';
-                require_once __DIR__ . '/../services/AsyncMailQueue.php';
-                $supCopy = $updatedSupplier;
-                $statusCopy = $status;
-                $notesCopy = $notes;
-                AsyncMailQueue::add(function () use ($supCopy, $statusCopy, $notesCopy) {
-                    ezymart_supplier_notify_status_update($supCopy, $statusCopy, $notesCopy);
-                });
-                AsyncMailQueue::flush();
-                if ($status === 'verified') {
-                    $message .= ". Approval email sent to supplier.";
+            $ok = $supplierDAL->updateStatus($supplierId, $status, $notes, $commissionRate);
+            if ($ok) {
+                $message = "Supplier status updated to " . strtoupper(str_replace('_', ' ', $status));
+                if (!empty($docUpdates)) {
+                    $message .= " and new verification document(s) saved.";
                 }
+                if (!empty($uploadErrors)) {
+                    $message .= " (Document upload warning: " . implode(' ', $uploadErrors) . ")";
+                }
+                $messageType = 'success';
+
+                // Queue notification email after redirect so session flash is preserved and UI doesn't stall
+                $updatedSupplier = $supplierDAL->getById($supplierId);
+                if ($updatedSupplier && $status !== $oldStatus) {
+                    require_once __DIR__ . '/../helpers/supplier_notifications.php';
+                    require_once __DIR__ . '/../services/AsyncMailQueue.php';
+                    $supCopy = $updatedSupplier;
+                    $statusCopy = $status;
+                    $notesCopy = $notes;
+                    AsyncMailQueue::add(function () use ($supCopy, $statusCopy, $notesCopy) {
+                        ezymart_supplier_notify_status_update($supCopy, $statusCopy, $notesCopy);
+                    });
+                    if ($status === 'verified') {
+                        $message .= ". Approval email sent to supplier.";
+                    }
+                }
+            } else {
+                $message = "Failed to update supplier status." . (!empty($uploadErrors) ? ' ' . implode(' ', $uploadErrors) : '');
+                $messageType = 'error';
             }
-        } else {
-            $message = "Failed to update supplier status.";
+        } catch (\Throwable $e) {
+            $message = "Supplier verification update failed: " . $e->getMessage();
             $messageType = 'error';
         }
+    } else {
+        $message = "Invalid supplier record selected.";
+        $messageType = 'error';
     }
 
-    if (function_exists('admin_redirect_after_post')) {
-        admin_redirect_after_post('admin/suppliers.php', $messageType, $message);
+    $redirectQuery = [];
+    if (!empty($_GET['status']) && $_GET['status'] !== 'all') {
+        $redirectQuery['status'] = (string)$_GET['status'];
     }
+    if (function_exists('admin_flash_set')) {
+        admin_flash_set($messageType, $message);
+    }
+    $redirectUrl = BASE_URL . 'admin/suppliers.php' . ($redirectQuery !== [] ? ('?' . http_build_query($redirectQuery)) : '');
+    header('Location: ' . $redirectUrl);
+    if (class_exists('AsyncMailQueue', false)) {
+        AsyncMailQueue::flushAfterRedirect();
+    }
+    exit;
 }
 
 $statusFilter = $_GET['status'] ?? 'all';
@@ -456,6 +489,7 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                     <div class="sup-info-cell">
                         <span>Registered Email</span>
                         <strong id="modalEmail">-</strong>
+                        <span id="modalEmailVerifiedBadge" style="margin-top:4px; text-transform:none;"></span>
                     </div>
                     <div class="sup-info-cell">
                         <span>Phone / Mobile</span>
@@ -466,12 +500,16 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                         <strong id="modalWhatsapp">-</strong>
                     </div>
                     <div class="sup-info-cell">
-                        <span>District &amp; Region</span>
+                        <span>District &amp; Province</span>
                         <strong id="modalDistrict">-</strong>
                     </div>
                     <div class="sup-info-cell" style="grid-column: 1 / -1;">
                         <span>Business Address</span>
                         <strong id="modalAddress">-</strong>
+                    </div>
+                    <div class="sup-info-cell" style="grid-column: 1 / -1;">
+                        <span>Business Description / Introduction</span>
+                        <strong id="modalBusinessDesc" style="font-weight:500; word-break:normal; white-space:pre-wrap;">-</strong>
                     </div>
                 </div>
 
@@ -584,7 +622,7 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                     <i class="fas fa-clipboard-check" style="color:var(--admin-btn-color, #B37812);"></i> Admin Verification &amp; Settings Decision
                 </div>
 
-                <form method="POST" action="suppliers.php" enctype="multipart/form-data" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+                <form id="supplierDecisionForm" method="POST" action="suppliers.php<?php echo ($statusFilter && $statusFilter !== 'all') ? ('?status=' . urlencode($statusFilter)) : ''; ?>" enctype="multipart/form-data" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
                     <input type="hidden" name="action" value="update_status">
                     <input type="hidden" name="supplier_id" id="modalSupplierId">
 
@@ -618,7 +656,7 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                         </div>
                         <div>
                             <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Custom Commission Rate (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" name="commission_rate" id="modalCommission" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13px; background:#fff;">
+                            <input type="number" step="any" min="0" max="100" name="commission_rate" id="modalCommission" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13px; background:#fff;">
                             <span style="font-size:11px; color:#64748b;">Standard marketplace platform commission is initially 1.00%.</span>
                         </div>
                     </div>
@@ -654,7 +692,7 @@ $suppliers = $supplierDAL->getAll($statusFilter);
 
                     <div style="display:flex; justify-content:flex-end; gap:12px;">
                         <button type="button" onclick="closeSupplierModal()" style="padding:10px 18px; border:1px solid #cbd5e1; background:#fff; border-radius:8px; cursor:pointer; font-weight:500; font-size:13px; color:#475569;">Close</button>
-                        <button type="submit" style="background:var(--admin-btn-color, #B37812); color:#fff; border:none; padding:10px 24px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                        <button type="submit" id="saveDecisionBtn" style="background:var(--admin-btn-color, #B37812); color:#fff; border:none; padding:10px 24px; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                             <i class="fas fa-save"></i> Save Verification Decision
                         </button>
                     </div>
@@ -720,6 +758,18 @@ $suppliers = $supplierDAL->getAll($statusFilter);
         }
     });
 
+    var decisionForm = document.getElementById('supplierDecisionForm');
+    if (decisionForm) {
+        decisionForm.addEventListener('submit', function() {
+            var saveBtn = document.getElementById('saveDecisionBtn');
+            if (saveBtn && !saveBtn.disabled) {
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+                saveBtn.style.opacity = '0.75';
+            }
+        });
+    }
+
     function openSupplierModal(supplier) {
         var base = '<?php echo BASE_URL; ?>';
         document.getElementById('modalSupplierId').value = supplier.id;
@@ -745,10 +795,25 @@ $suppliers = $supplierDAL->getAll($statusFilter);
         document.getElementById('modalBusinessName').innerText = supplier.business_name || '-';
         document.getElementById('modalFullName').innerText = supplier.full_name || '-';
         document.getElementById('modalEmail').innerText = supplier.email || '-';
+        var emailVerEl = document.getElementById('modalEmailVerifiedBadge');
+        if (emailVerEl) {
+            if (String(supplier.email_verified || '0') === '1') {
+                emailVerEl.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;color:#15803d;font-weight:600;font-size:11px;"><i class="fas fa-check-circle"></i> Email Verified</span>';
+            } else {
+                emailVerEl.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;color:#94a3b8;font-weight:500;font-size:11px;"><i class="fas fa-clock"></i> Email Not Verified</span>';
+            }
+        }
         document.getElementById('modalPhone').innerText = supplier.phone || '-';
         document.getElementById('modalWhatsapp').innerText = supplier.whatsapp_number || supplier.phone || '-';
-        document.getElementById('modalDistrict').innerText = (supplier.district ? supplier.district + ', Sri Lanka' : 'Sri Lanka');
+        var distText = supplier.district || '';
+        var provText = supplier.province || '';
+        var locDisplay = distText ? (provText ? (distText + ' District, ' + provText + ' Province') : (distText + ', Sri Lanka')) : 'Sri Lanka';
+        document.getElementById('modalDistrict').innerText = locDisplay;
         document.getElementById('modalAddress').innerText = supplier.address || '-';
+        var descEl = document.getElementById('modalBusinessDesc');
+        if (descEl) {
+            descEl.innerText = supplier.business_description || 'No description provided';
+        }
 
         document.getElementById('modalNicPassport').innerText = supplier.nic_passport || supplier.nic_number || 'Not Provided';
         document.getElementById('modalBusinessRegNo').innerText = supplier.business_reg_no || supplier.br_number || (supplier.type === 'individual' ? 'N/A (Individual)' : 'Not Provided');
@@ -774,9 +839,25 @@ $suppliers = $supplierDAL->getAll($statusFilter);
         renderLogoCard(logoDoc, base);
 
         // Form fields
-        document.getElementById('modalStatus').value = supplier.status;
-        document.getElementById('modalCommission').value = (supplier.custom_commission_rate !== null && supplier.custom_commission_rate !== undefined) ? supplier.custom_commission_rate : (supplier.commission_rate || 1.00);
+        var statusSelect = document.getElementById('modalStatus');
+        statusSelect.value = supplier.status || 'pending_review';
+        if (!statusSelect.value) {
+            statusSelect.value = 'pending_review';
+        }
+        var commVal = supplier.custom_commission_rate;
+        if (commVal === null || commVal === undefined || commVal === '') {
+            commVal = supplier.commission_rate;
+        }
+        var commParsed = parseFloat(commVal);
+        document.getElementById('modalCommission').value = isNaN(commParsed) ? '1.00' : commParsed.toFixed(2);
         document.getElementById('modalNotes').value = supplier.admin_notes || '';
+
+        var saveBtn = document.getElementById('saveDecisionBtn');
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="fas fa-save"></i> Save Verification Decision';
+            saveBtn.style.opacity = '1';
+        }
 
         document.getElementById('supplierModal').style.display = 'flex';
         document.body.style.overflow = 'hidden';

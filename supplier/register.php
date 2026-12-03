@@ -47,8 +47,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = 'Supplier Onboarding Application - Cinnamon Lanka';
 require_once __DIR__ . '/../views/partials/header.php';
 
+require_once __DIR__ . '/../helpers/sri_lanka_locations.php';
+$slDistrictsByProvince = ezymart_sl_districts_by_province();
 $appSubmitted = $_SESSION['application_submitted'] ?? null;
 unset($_SESSION['application_submitted']);
+$sessionVerifiedEmail = strtolower(trim((string)($_SESSION['supplier_verified_email'] ?? '')));
 ?>
 <style>
     :root {
@@ -616,10 +619,81 @@ unset($_SESSION['application_submitted']);
             border-color: #16a34a !important;
             box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12) !important;
         }
-        .form-input.is-invalid {
+        .form-input.is-invalid, .form-select.is-invalid, .form-textarea.is-invalid {
             border-color: #dc2626 !important;
             box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
         }
+        .email-verify-row {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+        .email-verify-row .form-input {
+            flex: 1;
+            min-width: 0;
+        }
+        .btn-verify-email {
+            background: #1E1510;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 0 14px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s, opacity 0.2s;
+        }
+        .btn-verify-email:hover {
+            background: var(--cl-gold);
+        }
+        .btn-verify-email:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        .email-otp-box {
+            margin-top: 10px;
+            padding: 12px 14px;
+            background: #FAF6EE;
+            border: 1px dashed #D4A359;
+            border-radius: 10px;
+        }
+        .email-otp-controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+        .email-otp-controls input {
+            flex: 1;
+            letter-spacing: 0.25em;
+            font-weight: 700;
+            text-align: center;
+            font-size: 15px;
+        }
+        .email-verified-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 7px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #15803d;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .field-inline-msg {
+            margin-top: 5px;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        .field-inline-msg.error { color: #dc2626; font-weight: 500; }
+        .field-inline-msg.success { color: #16a34a; font-weight: 500; }
+        .field-inline-msg.info { color: #64748b; }
     </style>
 <div class="supplier-register-section">
 <?php if (!empty($appSubmitted) || isset($_GET['submitted'])): ?>
@@ -767,25 +841,63 @@ unset($_SESSION['application_submitted']);
                     </div>
                 </div>
 
+                <div class="form-group">
+                    <label class="form-label">Brief Business Description / Introduction</label>
+                    <textarea name="business_description" class="form-textarea" rows="3" maxlength="1000" placeholder="Briefly describe your business, estate/factory background, specialties, and export capabilities..."><?php echo htmlspecialchars($oldData['business_description'] ?? ''); ?></textarea>
+                </div>
+
+                <?php
+                $prefillEmail = strtolower(trim((string)($oldData['email'] ?? '')));
+                $isPreVerified = ($sessionVerifiedEmail !== '' && $prefillEmail !== '' && $sessionVerifiedEmail === $prefillEmail);
+                ?>
                 <div class="grid-2">
                     <div class="form-group">
                         <label class="form-label">Contact Person Full Name <span class="req">*</span></label>
                         <input type="text" name="contact_person_name" class="form-input" placeholder="e.g. Priyantha Jayasuriya" value="<?php echo htmlspecialchars($oldData['contact_person_name'] ?? ''); ?>" required>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Email Address (Login Username) <span class="req">*</span></label>
-                        <input type="email" name="email" class="form-input" placeholder="e.g. priyantha@spices.lk" value="<?php echo htmlspecialchars($oldData['email'] ?? ''); ?>" required>
+                        <label class="form-label" for="supplierEmail">Email Address (Login Username) <span class="req">*</span></label>
+                        <div class="email-verify-row">
+                            <input type="email" name="email" id="supplierEmail" class="form-input<?php echo $isPreVerified ? ' is-valid' : ''; ?>" placeholder="e.g. priyantha@spices.lk" value="<?php echo htmlspecialchars($oldData['email'] ?? ''); ?>" <?php echo $isPreVerified ? 'readonly' : ''; ?> required>
+                            <button type="button" class="btn-verify-email" id="btnSendEmailOtp" style="<?php echo $isPreVerified ? 'display:none;' : ''; ?>">
+                                <i class="fas fa-envelope-open-text"></i> Verify Email
+                            </button>
+                            <button type="button" class="btn-verify-email" id="btnChangeVerifiedEmail" style="background:#64748b; <?php echo $isPreVerified ? '' : 'display:none;'; ?>">
+                                Change
+                            </button>
+                        </div>
+                        <div id="emailVerifiedBadge" class="email-verified-pill" style="<?php echo $isPreVerified ? '' : 'display:none;'; ?>">
+                            <i class="fas fa-check-circle"></i> Email Verified
+                        </div>
+                        <div id="emailOtpBox" class="email-otp-box" style="display:none;">
+                            <div style="font-size:12px; color:#78572A; font-weight:600;">
+                                <i class="fas fa-key" style="color:var(--cl-gold); margin-right:4px;"></i> Enter the 6-digit code sent to your email
+                            </div>
+                            <div class="email-otp-controls">
+                                <input type="text" id="emailOtpInput" class="form-input" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="one-time-code">
+                                <button type="button" class="btn-verify-email" id="btnVerifyEmailOtp" style="background:var(--cl-gold); padding:10px 14px;">
+                                    Confirm Code
+                                </button>
+                            </div>
+                            <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:11.5px;">
+                                <span id="emailOtpStatus" style="color:#64748b;">Code valid for 10 minutes</span>
+                                <button type="button" id="btnResendEmailOtp" style="background:none; border:none; color:var(--cl-gold); font-weight:600; cursor:pointer; padding:0; font-size:11.5px;">Resend Code</button>
+                            </div>
+                        </div>
+                        <div id="emailFieldMsg" class="field-inline-msg"></div>
                     </div>
                 </div>
 
                 <div class="grid-2">
                     <div class="form-group">
                         <label class="form-label">Phone Number (Calling) <span class="req">*</span></label>
-                        <input type="text" name="phone" class="form-input" placeholder="+94 77 123 4567" value="<?php echo htmlspecialchars($oldData['phone'] ?? ''); ?>" required>
+                        <input type="text" name="phone" class="form-input" placeholder="e.g. 077 123 4567" value="<?php echo htmlspecialchars($oldData['phone'] ?? ''); ?>" required>
+                        <span style="font-size:11px; color:#64748b; display:block; margin-top:4px;">Local numbers like 077 123 4567 accepted (+94 is not required).</span>
                     </div>
                     <div class="form-group">
                         <label class="form-label">WhatsApp Number (For Order Alerts) <span class="req">*</span></label>
-                        <input type="text" name="whatsapp_number" class="form-input" placeholder="+94 77 123 4567" value="<?php echo htmlspecialchars($oldData['whatsapp_number'] ?? ''); ?>" required>
+                        <input type="text" name="whatsapp_number" class="form-input" placeholder="e.g. 077 123 4567" value="<?php echo htmlspecialchars($oldData['whatsapp_number'] ?? ''); ?>" required>
+                        <span style="font-size:11px; color:#64748b; display:block; margin-top:4px;">+94 country code is optional.</span>
                     </div>
                 </div>
 
@@ -834,13 +946,44 @@ unset($_SESSION['application_submitted']);
 
                 <div class="grid-2">
                     <div class="form-group">
-                        <label class="form-label">City <span class="req">*</span></label>
-                        <input type="text" name="city" class="form-input" placeholder="e.g. Batapola / Galle / Colombo" value="<?php echo htmlspecialchars($oldData['city'] ?? ''); ?>" required>
+                        <label class="form-label" for="supplierCity">City <span class="req">*</span></label>
+                        <input type="text" name="city" id="supplierCity" class="form-input" placeholder="e.g. Batapola / Galle / Colombo" value="<?php echo htmlspecialchars($oldData['city'] ?? ''); ?>" required>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">District / Province <span class="req">*</span></label>
-                        <input type="text" name="district" class="form-input" placeholder="e.g. Galle District, Southern Province" value="<?php echo htmlspecialchars($oldData['district'] ?? ''); ?>" required>
+                        <label class="form-label" for="supplierProvince">Province <span class="req">*</span></label>
+                        <select name="province" id="supplierProvince" class="form-select" required>
+                            <option value="">Select Province</option>
+                            <?php
+                            $oldProvince = trim((string)($oldData['province'] ?? ''));
+                            $oldDistrict = trim((string)($oldData['district'] ?? ''));
+                            if ($oldProvince === '' && $oldDistrict !== '') {
+                                $oldProvince = ezymart_sl_find_province_for_district($oldDistrict) ?? '';
+                            }
+                            foreach ($slDistrictsByProvince as $provName => $distList):
+                            ?>
+                                <option value="<?php echo htmlspecialchars($provName); ?>" <?php echo strcasecmp($oldProvince, $provName) === 0 ? 'selected' : ''; ?>>
+                                    <?php echo htmlspecialchars($provName); ?> Province
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="supplierDistrict">District <span class="req">*</span></label>
+                    <select name="district" id="supplierDistrict" class="form-select" required>
+                        <option value="">Select District</option>
+                        <?php
+                        $districtsToShow = ($oldProvince !== '' && isset($slDistrictsByProvince[$oldProvince]))
+                            ? $slDistrictsByProvince[$oldProvince]
+                            : array_merge(...array_values($slDistrictsByProvince));
+                        foreach ($districtsToShow as $distOption):
+                        ?>
+                            <option value="<?php echo htmlspecialchars($distOption); ?>" <?php echo strcasecmp($oldDistrict, $distOption) === 0 ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars($distOption); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
 
                 <!-- SECTION 2: VERIFICATION & COMPLIANCE DOCUMENTS -->
@@ -853,12 +996,14 @@ unset($_SESSION['application_submitted']);
 
                 <div class="grid-2">
                     <div class="form-group">
-                        <label class="form-label">National Identity Card (NIC) / Passport No. <span class="req">*</span></label>
-                        <input type="text" name="nic_number" class="form-input" placeholder="e.g. 198512345678" value="<?php echo htmlspecialchars($oldData['nic_number'] ?? ''); ?>" required>
+                        <label class="form-label" for="supplierNicInput">National Identity Card (NIC) / Passport No. <span class="req">*</span></label>
+                        <input type="text" name="nic_number" id="supplierNicInput" class="form-input" placeholder="e.g. 198512345678 or N1234567" value="<?php echo htmlspecialchars($oldData['nic_number'] ?? ''); ?>" required>
+                        <div id="nicDuplicateMsg" class="field-inline-msg"></div>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Business Registration (BR) Number (If applicable)</label>
-                        <input type="text" name="br_number" class="form-input" placeholder="e.g. PV-123456" value="<?php echo htmlspecialchars($oldData['br_number'] ?? ''); ?>">
+                        <label class="form-label" for="supplierBrInput">Business Registration (BR) Number (If applicable)</label>
+                        <input type="text" name="br_number" id="supplierBrInput" class="form-input" placeholder="e.g. PV-123456" value="<?php echo htmlspecialchars($oldData['br_number'] ?? ''); ?>">
+                        <div id="brDuplicateMsg" class="field-inline-msg"></div>
                     </div>
                 </div>
 
@@ -1053,6 +1198,279 @@ unset($_SESSION['application_submitted']);
         var pwdInput = document.getElementById('supplierPassword');
         var confirmInput = document.getElementById('supplierConfirmPassword');
         var form = document.getElementById('supplierRegisterForm');
+        var authEndpoint = '<?php echo BASE_URL; ?>controllers/SupplierAuthController.php';
+
+        // Province <-> District cascade
+        var slProvinceMap = <?php echo json_encode($slDistrictsByProvince, JSON_UNESCAPED_UNICODE); ?>;
+        var provSelect = document.getElementById('supplierProvince');
+        var distSelect = document.getElementById('supplierDistrict');
+
+        function findProvinceForDistrict(dist) {
+            for (var p in slProvinceMap) {
+                if (Object.prototype.hasOwnProperty.call(slProvinceMap, p)) {
+                    if (slProvinceMap[p].indexOf(dist) !== -1) return p;
+                }
+            }
+            return '';
+        }
+
+        function populateDistrictOptions(prov, selectedDist) {
+            if (!distSelect) return;
+            var list = (prov && slProvinceMap[prov]) ? slProvinceMap[prov] : [].concat.apply([], Object.keys(slProvinceMap).map(function(k) { return slProvinceMap[k]; }));
+            distSelect.innerHTML = '<option value="">Select District</option>';
+            list.forEach(function(d) {
+                var opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = d;
+                if (selectedDist && d.toLowerCase() === selectedDist.toLowerCase()) {
+                    opt.selected = true;
+                }
+                distSelect.appendChild(opt);
+            });
+        }
+
+        if (provSelect && distSelect) {
+            provSelect.addEventListener('change', function() {
+                var currentDist = distSelect.value;
+                populateDistrictOptions(this.value, currentDist);
+            });
+            distSelect.addEventListener('change', function() {
+                if (this.value && !provSelect.value) {
+                    var matchedProv = findProvinceForDistrict(this.value);
+                    if (matchedProv) {
+                        provSelect.value = matchedProv;
+                    }
+                }
+            });
+        }
+
+        // Email OTP verification flow
+        var emailInput = document.getElementById('supplierEmail');
+        var btnSendOtp = document.getElementById('btnSendEmailOtp');
+        var btnChangeEmail = document.getElementById('btnChangeVerifiedEmail');
+        var btnVerifyOtp = document.getElementById('btnVerifyEmailOtp');
+        var btnResendOtp = document.getElementById('btnResendEmailOtp');
+        var otpBox = document.getElementById('emailOtpBox');
+        var otpInput = document.getElementById('emailOtpInput');
+        var verifiedBadge = document.getElementById('emailVerifiedBadge');
+        var emailMsg = document.getElementById('emailFieldMsg');
+        var otpStatus = document.getElementById('emailOtpStatus');
+        var isEmailVerified = <?php echo $isPreVerified ? 'true' : 'false'; ?>;
+        var verifiedEmailVal = <?php echo $isPreVerified ? json_encode($prefillEmail) : '""'; ?>;
+        var resendCooldown = 0;
+        var resendTimer = null;
+
+        function setEmailFeedback(text, type) {
+            if (!emailMsg) return;
+            emailMsg.textContent = text || '';
+            emailMsg.className = 'field-inline-msg' + (type ? ' ' + type : '');
+        }
+
+        function startResendCooldown(seconds) {
+            if (!btnResendOtp) return;
+            resendCooldown = seconds;
+            if (resendTimer) clearInterval(resendTimer);
+            btnResendOtp.disabled = true;
+            btnResendOtp.style.opacity = '0.5';
+            btnResendOtp.textContent = 'Resend in ' + resendCooldown + 's';
+            resendTimer = setInterval(function() {
+                resendCooldown -= 1;
+                if (resendCooldown <= 0) {
+                    clearInterval(resendTimer);
+                    resendTimer = null;
+                    btnResendOtp.disabled = false;
+                    btnResendOtp.style.opacity = '1';
+                    btnResendOtp.textContent = 'Resend Code';
+                } else {
+                    btnResendOtp.textContent = 'Resend in ' + resendCooldown + 's';
+                }
+            }, 1000);
+        }
+
+        function requestEmailOtp() {
+            var emailVal = emailInput ? emailInput.value.trim() : '';
+            if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+                setEmailFeedback('Please enter a valid email address first.', 'error');
+                if (emailInput) emailInput.focus();
+                return;
+            }
+            if (btnSendOtp) {
+                btnSendOtp.disabled = true;
+                btnSendOtp.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+            }
+            setEmailFeedback('Sending verification code...', 'info');
+
+            var body = new URLSearchParams();
+            body.append('action', 'send_email_otp');
+            body.append('email', emailVal);
+
+            fetch(authEndpoint + '?action=send_email_otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString(),
+                credentials: 'same-origin'
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    setEmailFeedback(data.message, 'success');
+                    if (otpBox) otpBox.style.display = 'block';
+                    if (otpInput) { otpInput.value = ''; otpInput.focus(); }
+                    startResendCooldown(30);
+                } else {
+                    setEmailFeedback(data.message || 'Could not send verification code.', 'error');
+                }
+            })
+            .catch(function() {
+                setEmailFeedback('Network error while sending verification code. Please try again.', 'error');
+            })
+            .finally(function() {
+                if (btnSendOtp) {
+                    btnSendOtp.disabled = false;
+                    btnSendOtp.innerHTML = '<i class="fas fa-envelope-open-text"></i> Verify Email';
+                }
+            });
+        }
+
+        if (btnSendOtp) btnSendOtp.addEventListener('click', requestEmailOtp);
+        if (btnResendOtp) btnResendOtp.addEventListener('click', requestEmailOtp);
+
+        if (btnVerifyOtp) {
+            btnVerifyOtp.addEventListener('click', function() {
+                var emailVal = emailInput ? emailInput.value.trim() : '';
+                var codeVal = otpInput ? otpInput.value.replace(/\D+/g, '') : '';
+                if (codeVal.length !== 6) {
+                    setEmailFeedback('Please enter the 6-digit verification code from your email.', 'error');
+                    if (otpInput) otpInput.focus();
+                    return;
+                }
+                btnVerifyOtp.disabled = true;
+                btnVerifyOtp.textContent = 'Checking...';
+
+                var body = new URLSearchParams();
+                body.append('action', 'verify_email_otp');
+                body.append('email', emailVal);
+                body.append('code', codeVal);
+
+                fetch(authEndpoint + '?action=verify_email_otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body.toString(),
+                    credentials: 'same-origin'
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.success) {
+                        isEmailVerified = true;
+                        verifiedEmailVal = emailVal.toLowerCase();
+                        if (otpBox) otpBox.style.display = 'none';
+                        if (btnSendOtp) btnSendOtp.style.display = 'none';
+                        if (btnChangeEmail) btnChangeEmail.style.display = 'inline-flex';
+                        if (verifiedBadge) verifiedBadge.style.display = 'inline-flex';
+                        if (emailInput) {
+                            emailInput.readOnly = true;
+                            emailInput.classList.add('is-valid');
+                            emailInput.classList.remove('is-invalid');
+                        }
+                        setEmailFeedback('', '');
+                    } else {
+                        setEmailFeedback(data.message || 'Verification failed.', 'error');
+                        if (otpStatus) otpStatus.textContent = data.message || 'Invalid code';
+                    }
+                })
+                .catch(function() {
+                    setEmailFeedback('Network error verifying code. Please try again.', 'error');
+                })
+                .finally(function() {
+                    btnVerifyOtp.disabled = false;
+                    btnVerifyOtp.textContent = 'Confirm Code';
+                });
+            });
+        }
+
+        if (btnChangeEmail) {
+            btnChangeEmail.addEventListener('click', function() {
+                isEmailVerified = false;
+                verifiedEmailVal = '';
+                if (emailInput) {
+                    emailInput.readOnly = false;
+                    emailInput.classList.remove('is-valid');
+                    emailInput.focus();
+                }
+                if (verifiedBadge) verifiedBadge.style.display = 'none';
+                if (btnChangeEmail) btnChangeEmail.style.display = 'none';
+                if (btnSendOtp) btnSendOtp.style.display = 'inline-flex';
+                setEmailFeedback('Enter your new email address and click Verify Email.', 'info');
+            });
+        }
+
+        if (emailInput) {
+            emailInput.addEventListener('input', function() {
+                var val = this.value.trim().toLowerCase();
+                if (isEmailVerified && val !== verifiedEmailVal) {
+                    isEmailVerified = false;
+                    verifiedEmailVal = '';
+                    if (verifiedBadge) verifiedBadge.style.display = 'none';
+                    if (btnSendOtp) btnSendOtp.style.display = 'inline-flex';
+                    if (btnChangeEmail) btnChangeEmail.style.display = 'none';
+                    this.classList.remove('is-valid');
+                }
+            });
+        }
+
+        // Instant duplicate check on NIC / Passport and BR Number
+        var nicInput = document.getElementById('supplierNicInput');
+        var brInput = document.getElementById('supplierBrInput');
+        var nicMsg = document.getElementById('nicDuplicateMsg');
+        var brMsg = document.getElementById('brDuplicateMsg');
+        var hasDuplicateIdentity = { nic: false, br: false };
+
+        function checkDuplicateField(fieldKey, inputEl, msgEl) {
+            if (!inputEl || !msgEl) return;
+            var val = inputEl.value.trim();
+            if (!val) {
+                hasDuplicateIdentity[fieldKey] = false;
+                inputEl.classList.remove('is-invalid');
+                msgEl.textContent = '';
+                msgEl.className = 'field-inline-msg';
+                return;
+            }
+            var body = new URLSearchParams();
+            body.append('action', 'check_identity');
+            body.append('field', fieldKey);
+            body.append('value', val);
+
+            fetch(authEndpoint + '?action=check_identity', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString(),
+                credentials: 'same-origin'
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.duplicate) {
+                    hasDuplicateIdentity[fieldKey] = true;
+                    inputEl.classList.add('is-invalid');
+                    msgEl.textContent = data.message;
+                    msgEl.className = 'field-inline-msg error';
+                } else {
+                    hasDuplicateIdentity[fieldKey] = false;
+                    inputEl.classList.remove('is-invalid');
+                    msgEl.textContent = '';
+                    msgEl.className = 'field-inline-msg';
+                }
+            })
+            .catch(function() {});
+        }
+
+        if (nicInput) {
+            nicInput.addEventListener('blur', function() { checkDuplicateField('nic', nicInput, nicMsg); });
+            nicInput.addEventListener('input', function() { hasDuplicateIdentity.nic = false; nicInput.classList.remove('is-invalid'); if (nicMsg) nicMsg.textContent = ''; });
+        }
+        if (brInput) {
+            brInput.addEventListener('blur', function() { checkDuplicateField('br', brInput, brMsg); });
+            brInput.addEventListener('input', function() { hasDuplicateIdentity.br = false; brInput.classList.remove('is-invalid'); if (brMsg) brMsg.textContent = ''; });
+        }
 
         if (pwdInput) {
             pwdInput.addEventListener('input', updatePasswordValidation);
@@ -1087,6 +1505,32 @@ unset($_SESSION['application_submitted']);
             });
 
             form.addEventListener('submit', function(e) {
+                var currentEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
+                if (!isEmailVerified || currentEmail !== verifiedEmailVal) {
+                    e.preventDefault();
+                    setEmailFeedback('Please verify your email address using the 6-digit code before submitting.', 'error');
+                    if (emailInput) {
+                        emailInput.classList.add('is-invalid');
+                        emailInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        emailInput.focus();
+                    }
+                    return false;
+                }
+
+                if (hasDuplicateIdentity.nic) {
+                    e.preventDefault();
+                    alert('A supplier account with this NIC / Passport Number already exists in our system.');
+                    if (nicInput) nicInput.focus();
+                    return false;
+                }
+
+                if (hasDuplicateIdentity.br) {
+                    e.preventDefault();
+                    alert('A supplier account with this Business Registration (BR) Number already exists in our system.');
+                    if (brInput) brInput.focus();
+                    return false;
+                }
+
                 var pwd = pwdInput ? pwdInput.value : '';
                 var confirm = confirmInput ? confirmInput.value : '';
 

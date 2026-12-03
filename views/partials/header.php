@@ -651,7 +651,7 @@ if ($isCurrentHomePage):
                     </a>
                     <a href="<?php echo BASE_URL; ?>shop.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'shop' ? 'active' : ''; ?>">
                         <i class="fas fa-store"></i>
-                        <span>Export Catalog</span>
+                        <span>Shop</span>
                     </a>
                     <a href="<?php echo BASE_URL; ?>about.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'about' ? 'active' : ''; ?>">
                         <i class="fas fa-info-circle" style="color:#B37812;"></i>

@@ -50,6 +50,19 @@ if (mb_strlen($message) < 10) {
     exit;
 }
 
+$recaptchaCfg = ezymart_contact_recaptcha_config();
+if (!empty($recaptchaCfg['enabled'])) {
+    $recaptchaToken = trim((string)($_POST['g-recaptcha-response'] ?? ''));
+    if ($recaptchaToken === '') {
+        echo json_encode(['success' => false, 'message' => 'Please complete the Google reCAPTCHA verification checkbox.']);
+        exit;
+    }
+    if (!ezymart_verify_recaptcha($recaptchaToken, (string)$recaptchaCfg['secret_key'])) {
+        echo json_encode(['success' => false, 'message' => 'Google reCAPTCHA verification failed. Please check the box and try again.']);
+        exit;
+    }
+}
+
 try {
     $referenceNo = ezymart_contact_generate_reference();
     $payload = [

@@ -139,6 +139,21 @@ function ezymart_sl_locations_for_js(): array
     return ezymart_sl_towns_by_province();
 }
 
+function ezymart_sl_districts_by_province(): array
+{
+    return [
+        'Western' => ['Colombo', 'Gampaha', 'Kalutara'],
+        'Central' => ['Kandy', 'Matale', 'Nuwara Eliya'],
+        'Southern' => ['Galle', 'Matara', 'Hambantota'],
+        'Northern' => ['Jaffna', 'Kilinochchi', 'Mannar', 'Vavuniya', 'Mullaitivu'],
+        'Eastern' => ['Batticaloa', 'Ampara', 'Trincomalee'],
+        'North Western' => ['Kurunegala', 'Puttalam'],
+        'North Central' => ['Anuradhapura', 'Polonnaruwa'],
+        'Uva' => ['Badulla', 'Monaragala'],
+        'Sabaragamuwa' => ['Ratnapura', 'Kegalle'],
+    ];
+}
+
 function ezymart_sl_find_province_for_district(string $district): ?string
 {
     $district = trim($district);

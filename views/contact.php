@@ -2,7 +2,9 @@
 $pageTitle = "Contact Us - Cinnamon Lanka";
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../helpers/sms.php';
+require_once __DIR__ . '/../helpers/contact.php';
 require_once __DIR__ . '/partials/header.php';
+$recaptchaCfg = ezymart_contact_recaptcha_config();
 
 $contactPhones = store_phones();
 $contactWhatsapp = store_whatsapp();
@@ -1445,6 +1447,14 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
                             <label for="contactMessage">Message</label>
                             <textarea id="contactMessage" name="message" placeholder="Tell us how we can help you... (at least 10 characters)" required></textarea>
                         </div>
+                        <?php if (!empty($recaptchaCfg['enabled'])): ?>
+                        <div class="form-group" style="margin-bottom:18px;">
+                            <div id="contactRecaptchaContainer" data-sitekey="<?php echo htmlspecialchars($recaptchaCfg['site_key']); ?>"></div>
+                            <?php if (!empty($recaptchaCfg['is_test_keys'])): ?>
+                            <p style="margin:6px 0 0;font-size:11px;color:#888;">Localhost test reCAPTCHA active. Configure live Site Key &amp; Secret Key in Admin &rarr; Site Settings.</p>
+                            <?php endif; ?>
+                        </div>
+                        <?php endif; ?>
                         <div class="etr-contact-form-actions">
                             <button type="submit" class="etr-contact-btn-form submit" id="contactSubmitBtn">
                                 <i class="fas fa-paper-plane"></i> Send Message
@@ -1557,6 +1567,30 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
 </section>
 </div>
 
+<?php if (!empty($recaptchaCfg['enabled'])): ?>
+<script>
+window.lumakContactRecaptchaWidgetId = null;
+window.lumakRenderContactRecaptcha = function() {
+    var container = document.getElementById('contactRecaptchaContainer');
+    if (!container || typeof window.grecaptcha === 'undefined' || typeof window.grecaptcha.render !== 'function') {
+        return;
+    }
+    if (container.getAttribute('data-rendered') === '1') {
+        return;
+    }
+    var siteKey = container.getAttribute('data-sitekey') || '';
+    if (!siteKey) return;
+    container.innerHTML = '';
+    window.lumakContactRecaptchaWidgetId = window.grecaptcha.render(container, {
+        sitekey: siteKey
+    });
+    container.setAttribute('data-rendered', '1');
+};
+document.addEventListener('turbo:load', window.lumakRenderContactRecaptcha);
+</script>
+<script src="https://www.google.com/recaptcha/api.js?onload=lumakRenderContactRecaptcha&render=explicit" async defer></script>
+<?php endif; ?>
+
 <script>
 (function initContactForm() {
     var form = document.getElementById('lumakContactForm');
@@ -1565,6 +1599,11 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
     var overlay = document.getElementById('contactSuccessOverlay');
     var refEl = document.getElementById('contactReferenceNo');
     var closeBtn = document.getElementById('contactSuccessClose');
+    var recaptchaEnabled = <?php echo !empty($recaptchaCfg['enabled']) ? 'true' : 'false'; ?>;
+
+    if (recaptchaEnabled && typeof window.lumakRenderContactRecaptcha === 'function') {
+        window.lumakRenderContactRecaptcha();
+    }
 
     if (!form || !submitBtn) return;
 
@@ -1694,6 +1733,20 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
             return;
         }
 
+        if (recaptchaEnabled) {
+            var recaptchaVal = '';
+            if (typeof window.grecaptcha !== 'undefined' && typeof window.grecaptcha.getResponse === 'function') {
+                recaptchaVal = window.lumakContactRecaptchaWidgetId !== null
+                    ? window.grecaptcha.getResponse(window.lumakContactRecaptchaWidgetId)
+                    : window.grecaptcha.getResponse();
+            }
+            if (!recaptchaVal) {
+                resetSubmitButton();
+                showAlert('Please complete the Google reCAPTCHA verification checkbox.');
+                return;
+            }
+        }
+
         var email = form.querySelector('[name="email"]').value.trim();
         var phone = form.querySelector('[name="phone"]').value.trim();
 
@@ -1720,6 +1773,15 @@ foreach (['assets/images/contact/ezymart-contact-banner.webp', 'assets/images/co
             });
         })
         .then(function(data) {
+            if (recaptchaEnabled && typeof window.grecaptcha !== 'undefined' && typeof window.grecaptcha.reset === 'function') {
+                try {
+                    if (window.lumakContactRecaptchaWidgetId !== null) {
+                        window.grecaptcha.reset(window.lumakContactRecaptchaWidgetId);
+                    } else {
+                        window.grecaptcha.reset();
+                    }
+                } catch (e) {}
+            }
             if (data.success && data.reference_no) {
                 form.reset();
                 resetSubmitButton();

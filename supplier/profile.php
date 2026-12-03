@@ -6,10 +6,17 @@ $pageTitle = 'Business Profile & Bank Details';
 $currentPage = 'profile';
 require_once __DIR__ . '/partials/supplier-header.php';
 require_once __DIR__ . '/../dal/SupplierDAL.php';
+require_once __DIR__ . '/../helpers/sri_lanka_locations.php';
 
 $supplierId = (int)$_SESSION['supplier_id'];
 $supplierDAL = new SupplierDAL();
 $supplier = $supplierDAL->getById($supplierId);
+$slDistrictsByProvince = ezymart_sl_districts_by_province();
+$curDistrict = trim((string)($supplier['district'] ?? ''));
+$curProvince = trim((string)($supplier['province'] ?? ''));
+if ($curProvince === '' && $curDistrict !== '') {
+    $curProvince = ezymart_sl_find_province_for_district($curDistrict) ?? '';
+}
 ?>
 
 <div style="max-width:900px; margin:0 auto;">
@@ -92,12 +99,43 @@ $supplier = $supplierDAL->getById($supplierId);
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:18px; margin-bottom:18px;">
             <div>
                 <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Calling Phone Number</label>
-                <input type="text" name="phone" value="<?php echo htmlspecialchars($supplier['phone'] ?? ''); ?>" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                <input type="text" name="phone" value="<?php echo htmlspecialchars($supplier['phone'] ?? ''); ?>" placeholder="e.g. 077 123 4567" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
             </div>
             <div>
-                <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">District / Province</label>
-                <input type="text" name="district" value="<?php echo htmlspecialchars($supplier['district'] ?? ''); ?>" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">WhatsApp Number</label>
+                <input type="text" name="whatsapp_number" value="<?php echo htmlspecialchars($supplier['whatsapp_number'] ?? $supplier['phone'] ?? ''); ?>" placeholder="e.g. 077 123 4567" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
             </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:18px; margin-bottom:18px;">
+            <div>
+                <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Province</label>
+                <select name="province" id="profileProvince" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
+                    <option value="">Select Province</option>
+                    <?php foreach ($slDistrictsByProvince as $provName => $distList): ?>
+                        <option value="<?php echo htmlspecialchars($provName); ?>" <?php echo strcasecmp($curProvince, $provName) === 0 ? 'selected' : ''; ?>><?php echo htmlspecialchars($provName); ?> Province</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">District</label>
+                <select name="district" id="profileDistrict" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
+                    <option value="">Select District</option>
+                    <?php
+                    $profDistricts = ($curProvince !== '' && isset($slDistrictsByProvince[$curProvince]))
+                        ? $slDistrictsByProvince[$curProvince]
+                        : array_merge(...array_values($slDistrictsByProvince));
+                    foreach ($profDistricts as $dOpt):
+                    ?>
+                        <option value="<?php echo htmlspecialchars($dOpt); ?>" <?php echo strcasecmp($curDistrict, $dOpt) === 0 ? 'selected' : ''; ?>><?php echo htmlspecialchars($dOpt); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
+
+        <div style="margin-bottom:18px;">
+            <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Brief Business Description / Introduction</label>
+            <textarea name="business_description" rows="3" maxlength="1000" placeholder="Briefly describe your business, farm/factory heritage, and product specialties..." style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;"><?php echo htmlspecialchars($supplier['business_description'] ?? ''); ?></textarea>
         </div>
 
         <div style="margin-bottom:24px;">
@@ -276,6 +314,27 @@ function removeSupplierLogo() {
         window.SupplierPopup.info('Photo marked for removal. Click "Save Profile & Bank Updates" below to confirm.', 'Photo Removed');
     }
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    var slMap = <?php echo json_encode($slDistrictsByProvince, JSON_UNESCAPED_UNICODE); ?>;
+    var pSel = document.getElementById('profileProvince');
+    var dSel = document.getElementById('profileDistrict');
+    if (pSel && dSel) {
+        pSel.addEventListener('change', function() {
+            var prov = this.value;
+            var curD = dSel.value;
+            var list = (prov && slMap[prov]) ? slMap[prov] : [].concat.apply([], Object.keys(slMap).map(function(k) { return slMap[k]; }));
+            dSel.innerHTML = '<option value="">Select District</option>';
+            list.forEach(function(d) {
+                var opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = d;
+                if (curD && d.toLowerCase() === curD.toLowerCase()) opt.selected = true;
+                dSel.appendChild(opt);
+            });
+        });
+    }
+});
 </script>
 
 <?php require_once __DIR__ . '/partials/supplier-footer.php'; ?>

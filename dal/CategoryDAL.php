@@ -11,6 +11,8 @@ class CategoryDAL {
         if ($this->conn === null) {
             throw new Exception("Database connection failed.");
         }
+        require_once __DIR__ . '/../helpers/catalog_sync.php';
+        ezymart_ensure_catalog_taxonomy_v2($this->conn);
     }
 
     public function getAll() {

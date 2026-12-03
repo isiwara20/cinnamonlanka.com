@@ -45,12 +45,12 @@ try {
 } catch (Exception $e) {}
 
 $categoryIconBarConfig = [
-    ['name' => 'Ceylon Cinnamon Quills', 'short' => 'Cinnamon Quills', 'icon' => 'fa-leaf', 'keywords' => ['quill', 'quills', 'ceylon-cinnamon-quills', 'alba', 'c5']],
-    ['name' => 'Pure Cinnamon Powder', 'short' => 'Organic Powder', 'icon' => 'fa-seedling', 'keywords' => ['powder', 'pure-cinnamon-powder', 'ground']],
-    ['name' => 'Cinnamon Essential Oils', 'short' => 'Essential Oils', 'icon' => 'fa-flask', 'keywords' => ['oil', 'oils', 'cinnamon-essential-oils', 'bark']],
-    ['name' => 'Cinnamon Tea & Infusions', 'short' => 'Ceylon Tea', 'icon' => 'fa-mug-hot', 'keywords' => ['tea', 'infusions', 'cinnamon-tea-infusions', 'herbal']],
-    ['name' => 'Ceylon Spices & Blends', 'short' => 'Ceylon Spices', 'icon' => 'fa-pepper-hot', 'keywords' => ['spice', 'spices', 'ceylon-spices-blends', 'clove', 'cardamom', 'pepper']],
-    ['name' => 'Gift Packs & Hampers', 'short' => 'Export Hampers', 'icon' => 'fa-gift', 'keywords' => ['gift', 'packs', 'hampers', 'gift-packs-hampers']],
+    ['name' => 'Ceylon Cinnamon', 'short' => 'Ceylon Cinnamon', 'icon' => 'fa-leaf', 'keywords' => ['ceylon-cinnamon', 'cinnamon', 'quill', 'quills', 'powder']],
+    ['name' => 'Ceylon Tea', 'short' => 'Ceylon Tea', 'icon' => 'fa-mug-hot', 'keywords' => ['ceylon-tea', 'tea', 'black tea', 'green tea', 'flavored tea', 'herbal tea']],
+    ['name' => 'Ceylon Spices', 'short' => 'Ceylon Spices', 'icon' => 'fa-pepper-hot', 'keywords' => ['ceylon-spices', 'spice', 'spices', 'pepper', 'cloves', 'cardamom', 'nutmeg']],
+    ['name' => 'Dehydrated Food', 'short' => 'Dehydrated Food', 'icon' => 'fa-sun', 'keywords' => ['dehydrated-food', 'dehydrated', 'fruit', 'coconut', 'vegetables', 'herbs']],
+    ['name' => 'Herbal Care', 'short' => 'Herbal Care', 'icon' => 'fa-spa', 'keywords' => ['herbal-care', 'herbal', 'soaps', 'skin care', 'oil', 'oils']],
+    ['name' => 'Gift Packs & Hampers', 'short' => 'Gift Packs', 'icon' => 'fa-gift', 'keywords' => ['gift-packs-hampers', 'gift', 'packs', 'hampers']],
 ];
 
 if (!function_exists('resolve_category_icon')) {
