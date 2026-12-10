@@ -13,6 +13,9 @@ if (empty($_SESSION['supplier_id'])) {
     exit('Unauthorized access.');
 }
 
+http_response_code(403);
+exit('Packing slips containing customer details are printed exclusively from the Cinnamon Lanka Admin Portal after hub inspection. Please courier items directly to Cinnamon Lanka Central Hub.');
+
 $supplierId = (int)$_SESSION['supplier_id'];
 $orderId = (int)($_GET['id'] ?? 0);
 

@@ -905,14 +905,14 @@ $paymentProcessingFeeFixed = $settings['payment_processing_fee_fixed'] ?? '0.00'
                         </div>
                     </div>
 
-                    <!-- Google reCAPTCHA (Contact Us Spam Protection) -->
+                    <!-- Google reCAPTCHA (Spam & Bot Protection) -->
                     <div class="content-card" style="background:#fff; border:1px solid #eee; border-radius:14px; padding:28px; margin-bottom:20px;">
                         <h3 style="font-size:15px; font-weight:700; color:#0d1137; margin-bottom:20px; padding-bottom:14px; border-bottom:1px solid #f0f0f0; display:flex; align-items:center; gap:8px;">
-                            <i class="fas fa-shield-alt" style="color:#B37812;"></i> Google reCAPTCHA v2 (Contact Us Form)
+                            <i class="fas fa-shield-alt" style="color:#B37812;"></i> Google reCAPTCHA v2 (Contact Us, RFQ &amp; Registration)
                         </h3>
                         <label style="display:flex; align-items:center; gap:10px; margin-bottom:18px; cursor:pointer;">
                             <input type="checkbox" name="recaptcha_enabled" value="1" <?php echo $recaptchaEnabled ? 'checked' : ''; ?> style="width:18px; height:18px;">
-                            <span style="font-size:13px; font-weight:600; color:#333;">Enable Google reCAPTCHA verification on Contact Us form</span>
+                            <span style="font-size:13px; font-weight:600; color:#333;">Enable Google reCAPTCHA verification on Contact Us, Wholesale RFQ, Customer Register &amp; Supplier Register</span>
                         </label>
                         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
                             <div class="form-group" style="margin-bottom:0;">

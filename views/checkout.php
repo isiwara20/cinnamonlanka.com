@@ -68,14 +68,20 @@ if (!$placeOrderEnabled && !$whatsappOrderEnabled) {
     $placeOrderEnabled = true;
 }
 
-// Delivery fee from settings
+// Delivery fee from Courier API & settings
 require_once __DIR__ . '/../dal/ShippingRatesDAL.php';
 require_once __DIR__ . '/../helpers/sri_lanka_locations.php';
+require_once __DIR__ . '/../helpers/phone.php';
+require_once __DIR__ . '/../services/CourierApiService.php';
 $shippingDAL = new ShippingRatesDAL();
 $shippingCountries = $shippingDAL->getEnabledCountries();
 $shippingFeeMap = $shippingDAL->getFeeMapForCheckout();
 $defaultCountry = ShippingRatesDAL::SRI_LANKA_CODE;
-$deliveryFee = $shippingDAL->calculateFee($defaultCountry, $subtotal);
+$cartWeightKg = CourierApiService::estimateCartWeightKg($cartItems);
+$courierApiService = new CourierApiService();
+$initialCourierCalc = $courierApiService->calculateShippingRates($defaultCountry, $subtotal, $cartWeightKg);
+$initialQuotes = $initialCourierCalc['quotes'] ?? [];
+$deliveryFee = !empty($initialQuotes[0]['fee']) ? (int)$initialQuotes[0]['fee'] : $shippingDAL->calculateFee($defaultCountry, $subtotal);
 $total = $subtotal - $discount + $deliveryFee;
 
 $checkoutError = $_SESSION['checkout_error'] ?? '';
@@ -300,9 +306,12 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
                             </div>
                             <div class="checkout-form-group">
                                 <label>Mobile Number <span class="required">*</span></label>
-                                <div class="checkout-input-wrap">
-                                    <i class="fas fa-phone"></i>
-                                    <input type="tel" name="phone" id="checkout_phone" placeholder="07X XXX XXXX" required>
+                                <div class="checkout-input-wrap" style="gap:8px; padding-left:10px;">
+                                    <i class="fas fa-phone" style="margin-right:4px;"></i>
+                                    <select name="phone_country_code" id="checkout_phone_code" aria-label="Country Code" style="flex:0 0 auto; max-width:140px; border-right:1px solid #e8dcf8; padding-right:6px; font-weight:600;">
+                                        <?php echo ezymart_render_country_code_options('+94'); ?>
+                                    </select>
+                                    <input type="tel" name="phone" id="checkout_phone" placeholder="7X XXX XXXX" required>
                                 </div>
                             </div>
                         </div>
@@ -466,21 +475,30 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
 
                     <!-- Delivery Method -->
                     <div class="checkout-form-section">
-                        <div class="section-header">
-                            <span class="section-number">2</span>
-                            <h3>Delivery Method</h3>
+                        <div class="section-header" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                            <div style="display:flex; align-items:center; gap:12px;">
+                                <span class="section-number">2</span>
+                                <h3>Delivery &amp; Courier Rates</h3>
+                            </div>
+                            <span id="courierRateSourceBadge" style="font-size:11px; font-weight:600; color:#96600A; background:#FAF6EE; border:1px solid #ead7b7; padding:4px 10px; border-radius:999px;">
+                                <i class="fas fa-shipping-fast"></i> <?php echo htmlspecialchars($initialCourierCalc['provider_label'] ?? 'Courier API'); ?> &bull; <?php echo number_format($cartWeightKg, 2); ?> kg
+                            </span>
                         </div>
 
-                        <label class="delivery-option selected" id="deliveryOptionStandard">
-                            <div class="delivery-option-icon"><i class="fas fa-truck"></i></div>
-                            <div class="delivery-option-info">
-                                <strong id="deliveryMethodTitle">Standard Delivery</strong>
-                                <span id="deliveryMethodDesc">Delivered within 1 - 3 working days (Sri Lanka)</span>
-                            </div>
-                            <span class="delivery-option-price" id="deliveryOptionPrice"><?php echo $deliveryFee === 0 ? 'FREE' : format_price($deliveryFee); ?></span>
-                            <div class="delivery-option-radio"></div>
-                            <input type="radio" name="delivery_method" value="standard" checked style="display:none;">
-                        </label>
+                        <div id="courierQuotesContainer">
+                            <?php foreach ($initialQuotes as $qIdx => $q): ?>
+                            <label class="delivery-option <?php echo $qIdx === 0 ? 'selected' : ''; ?>" onclick="selectDelivery(this, <?php echo htmlspecialchars(json_encode($q['code'])); ?>, <?php echo (int)$q['fee']; ?>)">
+                                <div class="delivery-option-icon"><i class="fas fa-<?php echo ($q['code'] ?? '') === 'express' ? 'plane-departure' : 'truck'; ?>"></i></div>
+                                <div class="delivery-option-info">
+                                    <strong><?php echo htmlspecialchars($q['label']); ?></strong>
+                                    <span><?php echo htmlspecialchars($q['carrier']); ?> &bull; <?php echo htmlspecialchars($q['eta']); ?></span>
+                                </div>
+                                <span class="delivery-option-price"><?php echo ((int)$q['fee']) === 0 ? 'FREE' : format_price((int)$q['fee']); ?></span>
+                                <div class="delivery-option-radio"></div>
+                                <input type="radio" name="delivery_method" value="<?php echo htmlspecialchars($q['code']); ?>" <?php echo $qIdx === 0 ? 'checked' : ''; ?> style="display:none;">
+                            </label>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
 
                     <!-- Payment Method -->
@@ -688,10 +706,93 @@ function calculateShippingFee(countryCode) {
 function updateCheckoutTotals(fee) {
     document.getElementById('deliveryFeeDisplay').textContent = fee === 0 ? 'FREE' : (typeof formatStorePrice === 'function' ? formatStorePrice(fee) : ('LKR ' + fee.toLocaleString()));
     document.getElementById('deliveryFeeInput').value = fee;
-    document.getElementById('deliveryOptionPrice').textContent = fee === 0 ? 'FREE' : (typeof formatStorePrice === 'function' ? formatStorePrice(fee) : ('LKR ' + fee.toLocaleString()));
+    var firstPriceEl = document.getElementById('deliveryOptionPrice');
+    if (firstPriceEl) {
+        firstPriceEl.textContent = fee === 0 ? 'FREE' : (typeof formatStorePrice === 'function' ? formatStorePrice(fee) : ('LKR ' + fee.toLocaleString()));
+    }
     var total = checkoutSubtotal - checkoutDiscount + fee;
     document.getElementById('grandTotalDisplay').textContent = typeof formatStorePrice === 'function' ? formatStorePrice(total) : ('LKR ' + total.toLocaleString());
     document.getElementById('totalInput').value = total;
+}
+
+var courierQuoteTimer = null;
+var checkoutCartWeight = <?php echo json_encode((float)$cartWeightKg); ?>;
+
+function renderCourierQuotes(quotes, providerLabel, source) {
+    var container = document.getElementById('courierQuotesContainer');
+    var badge = document.getElementById('courierRateSourceBadge');
+    if (badge) {
+        badge.innerHTML = '<i class="fas fa-shipping-fast"></i> ' + (providerLabel || 'Courier') + ' &bull; ' + checkoutCartWeight.toFixed(2) + ' kg' + (source === 'live_api' ? ' (Live API)' : '');
+    }
+    if (!container || !Array.isArray(quotes) || !quotes.length) return;
+
+    var checkedRadio = container.querySelector('input[name="delivery_method"]:checked');
+    var prevMethod = checkedRadio ? checkedRadio.value : 'standard';
+    var selectedQuote = quotes.find(function(q) { return q.code === prevMethod; }) || quotes[0];
+
+    container.innerHTML = '';
+    quotes.forEach(function(q) {
+        var isSel = q.code === selectedQuote.code;
+        var label = document.createElement('label');
+        label.className = 'delivery-option' + (isSel ? ' selected' : '');
+        label.onclick = function() { selectDelivery(label, q.code, parseInt(q.fee, 10) || 0); };
+        var feeInt = parseInt(q.fee, 10) || 0;
+        var priceText = feeInt === 0 ? 'FREE' : (typeof formatStorePrice === 'function' ? formatStorePrice(feeInt) : ('LKR ' + feeInt.toLocaleString()));
+        label.innerHTML =
+            '<div class="delivery-option-icon"><i class="fas fa-' + (q.code === 'express' ? 'plane-departure' : 'truck') + '"></i></div>' +
+            '<div class="delivery-option-info"><strong></strong><span></span></div>' +
+            '<span class="delivery-option-price"></span>' +
+            '<div class="delivery-option-radio"></div>' +
+            '<input type="radio" name="delivery_method" value="' + String(q.code).replace(/"/g, '&quot;') + '"' + (isSel ? ' checked' : '') + ' style="display:none;">';
+        label.querySelector('.delivery-option-info strong').textContent = q.label || 'Delivery';
+        label.querySelector('.delivery-option-info span').textContent = (q.carrier || 'Courier') + ' • ' + (q.eta || '');
+        label.querySelector('.delivery-option-price').textContent = priceText;
+        container.appendChild(label);
+    });
+    updateCheckoutTotals(parseInt(selectedQuote.fee, 10) || 0);
+}
+
+function fetchCourierShippingRates() {
+    clearTimeout(courierQuoteTimer);
+    courierQuoteTimer = setTimeout(function() {
+        var country = document.getElementById('shipping_country').value || 'LK';
+        var cityEl = document.getElementById('checkout_city_hidden');
+        var postalEl = document.getElementById('checkout_postal');
+        var url = '<?php echo BASE_URL; ?>controllers/CourierController.php?action=calculate_checkout_rate'
+            + '&country=' + encodeURIComponent(country)
+            + '&subtotal=' + encodeURIComponent(checkoutSubtotal)
+            + '&weight_kg=' + encodeURIComponent(checkoutCartWeight)
+            + '&city=' + encodeURIComponent(cityEl ? cityEl.value : '')
+            + '&postal=' + encodeURIComponent(postalEl ? postalEl.value : '');
+
+        fetch(url)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data && data.success && Array.isArray(data.quotes)) {
+                    renderCourierQuotes(data.quotes, data.provider_label, data.source);
+                }
+            })
+            .catch(function() {});
+    }, 180);
+}
+
+function setCheckoutPhoneValue(rawPhone) {
+    rawPhone = (rawPhone || '').trim();
+    var codeSel = document.getElementById('checkout_phone_code');
+    var numInput = document.getElementById('checkout_phone');
+    if (!numInput) return;
+    if (rawPhone.startsWith('+') && codeSel) {
+        var compact = rawPhone.replace(/\s+/g, '');
+        var codes = Array.from(codeSel.options).map(function(o) { return o.value; }).sort(function(a, b) { return b.length - a.length; });
+        for (var i = 0; i < codes.length; i++) {
+            if (compact.startsWith(codes[i])) {
+                codeSel.value = codes[i];
+                numInput.value = compact.slice(codes[i].length);
+                return;
+            }
+        }
+    }
+    numInput.value = rawPhone;
 }
 
 function syncDistrictField() {
@@ -749,22 +850,18 @@ function onShippingCountryChange() {
     if (cityIntl) cityIntl.required = !isSl && formVisible;
 
     var note = document.getElementById('shippingCountryNote');
-    var title = document.getElementById('deliveryMethodTitle');
-    var desc = document.getElementById('deliveryMethodDesc');
-
-    if (isSl) {
-        note.textContent = 'Sri Lanka orders may qualify for free delivery above the store threshold.';
-        title.textContent = 'Standard Delivery';
-        desc.textContent = 'Delivered within 1 - 3 working days within Sri Lanka';
-    } else {
-        var label = (shippingFeeMap[country] && shippingFeeMap[country].label) ? shippingFeeMap[country].label.trim() : 'International';
-        note.textContent = 'International shipping fee applies for ' + label + '.';
-        title.textContent = 'International Shipping';
-        desc.textContent = 'Worldwide delivery to your selected country';
+    if (note) {
+        if (isSl) {
+            note.textContent = 'Sri Lanka orders may qualify for free delivery above the store threshold.';
+        } else {
+            var label = (shippingFeeMap[country] && shippingFeeMap[country].label) ? shippingFeeMap[country].label.trim() : 'International';
+            note.textContent = 'Courier shipping rate calculated for ' + label + '.';
+        }
     }
 
     updateCheckoutTotals(calculateShippingFee(country));
     syncDistrictField();
+    fetchCourierShippingRates();
 }
 
 function selectDelivery(el, method, price) {
@@ -800,8 +897,8 @@ function selectAddress(el) {
         onShippingCountryChange();
         <?php foreach ($savedAddresses as $addr): ?>
         if (val == '<?php echo $addr['id']; ?>') {
-            document.getElementById('checkout_phone').value = '<?php echo htmlspecialchars($addr['phone'] ?? ''); ?>';
-            document.getElementById('checkout_district').value = '<?php echo htmlspecialchars($addr['district'] ?? ''); ?>';
+            setCheckoutPhoneValue('<?php echo htmlspecialchars($addr['phone'] ?? '', ENT_QUOTES); ?>');
+            document.getElementById('checkout_district').value = '<?php echo htmlspecialchars($addr['district'] ?? '', ENT_QUOTES); ?>';
         }
         <?php endforeach; ?>
     }
@@ -830,7 +927,7 @@ function toggleNewAddressRequired(required) {
 (function() {
     <?php foreach ($savedAddresses as $addr): ?>
     <?php if ($addr['is_default'] && !empty($addr['phone'])): ?>
-    document.getElementById('checkout_phone').value = '<?php echo htmlspecialchars($addr['phone']); ?>';
+    setCheckoutPhoneValue('<?php echo htmlspecialchars($addr['phone'], ENT_QUOTES); ?>');
     <?php endif; ?>
     <?php endforeach; ?>
 })();
@@ -838,9 +935,11 @@ function toggleNewAddressRequired(required) {
 
 document.getElementById('shipping_country').addEventListener('change', onShippingCountryChange);
 document.getElementById('checkout_province_sl').addEventListener('change', onProvinceChange);
-document.getElementById('checkout_city_sl').addEventListener('change', onSlTownChange);
+document.getElementById('checkout_city_sl').addEventListener('change', function() { onSlTownChange(); fetchCourierShippingRates(); });
 document.getElementById('checkout_state_intl').addEventListener('input', syncDistrictField);
-document.getElementById('checkout_city_intl').addEventListener('input', syncDistrictField);
+document.getElementById('checkout_city_intl').addEventListener('input', function() { syncDistrictField(); fetchCourierShippingRates(); });
+var postalInputEl = document.getElementById('checkout_postal');
+if (postalInputEl) postalInputEl.addEventListener('change', fetchCourierShippingRates);
 document.querySelector('form[action*="OrderController"]').addEventListener('submit', function(e) {
     syncDistrictField();
     var country = document.getElementById('shipping_country').value;

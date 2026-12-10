@@ -9,10 +9,14 @@ $currentPage = 'reports';
 require_once __DIR__ . '/partials/supplier-header.php';
 require_once __DIR__ . '/../dal/ReportDAL.php';
 require_once __DIR__ . '/../dal/CategoryDAL.php';
+require_once __DIR__ . '/../dal/SettlementDAL.php';
 
 $supplierId = (int)$_SESSION['supplier_id'];
 $reportDAL = new ReportDAL();
 $categoryDAL = new CategoryDAL();
+$settlementDAL = new SettlementDAL();
+$commRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultCommissionRate());
+$feeRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultPaymentProcessingFeeRate());
 
 // Query Filters
 $reportType = $_GET['report_type'] ?? 'orders';
@@ -61,7 +65,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
         $headers = [
             'Order Number', 'Order Date', 'Customer Name', 'City', 'Country', 
             'Product Name', 'Quantity', 'Item Price (LKR)', 'Gross Total (LKR)', 
-            '1% Marketplace Fee (LKR)', '2.5% Payment Fee (LKR)', 'Net Payable (LKR)', 
+            "{$commRateLabel}% Marketplace Fee (LKR)", "{$feeRateLabel}% Payment Fee (LKR)", 'Net Payable (LKR)', 
             'Fulfillment Status', 'Payment Status', 'Settlement Status', 'Tracking'
         ];
         $rows = [];
@@ -620,8 +624,8 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                             <th>Qty</th>
                             <th>Price</th>
                             <th>Gross Total</th>
-                            <th>1% Fee</th>
-                            <th>2.5% Fee</th>
+                            <th><?php echo $commRateLabel; ?>% Fee</th>
+                            <th><?php echo $feeRateLabel; ?>% Fee</th>
                             <th>Net Payable</th>
                             <th>Fulfillment</th>
                             <th>Settlement</th>

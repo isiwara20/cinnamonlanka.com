@@ -1,6 +1,9 @@
 <?php
 $pageTitle = "Register - Cinnamon Lanka";
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../helpers/recaptcha.php';
+require_once __DIR__ . '/../helpers/phone.php';
+$registerRecaptchaCfg = ezymart_recaptcha_config();
 $pagePreloadImages = [asset_image_url('assets/images/login-couple2.png')];
 require_once __DIR__ . '/partials/header.php';
 
@@ -10,7 +13,8 @@ $registerSuccess = $_SESSION['register_success'] ?? '';
 $registerName = $_SESSION['register_name'] ?? '';
 $registerEmail = $_SESSION['register_email'] ?? '';
 $registerPhone = $_SESSION['register_phone'] ?? '';
-unset($_SESSION['register_error'], $_SESSION['register_success'], $_SESSION['register_name'], $_SESSION['register_email'], $_SESSION['register_phone']);
+$registerPhoneParts = ezymart_split_phone($registerPhone, $_SESSION['register_phone_country_code'] ?? '+94');
+unset($_SESSION['register_error'], $_SESSION['register_success'], $_SESSION['register_name'], $_SESSION['register_email'], $_SESSION['register_phone'], $_SESSION['register_phone_country_code']);
 ?>
 
 <!-- Register Section -->
@@ -92,11 +96,14 @@ unset($_SESSION['register_error'], $_SESSION['register_success'], $_SESSION['reg
 
                     <div class="form-group">
                         <label for="phone">Phone Number</label>
-                        <div class="input-wrapper">
+                        <div class="input-wrapper" style="gap:8px;">
                             <i class="fas fa-phone-alt input-icon"></i>
+                            <select name="phone_country_code" id="phone_country_code" aria-label="Country Code" style="border:none; border-right:1px solid #e2e8f0; background:transparent; padding:8px 6px 8px 34px; font-size:13px; color:#1E1510; font-weight:600; max-width:155px; outline:none; cursor:pointer; flex-shrink:0;">
+                                <?php echo ezymart_render_country_code_options($registerPhoneParts['code']); ?>
+                            </select>
                             <input type="tel" id="phone" name="phone" 
-                                   placeholder="Enter your phone number" 
-                                   value="<?php echo htmlspecialchars($registerPhone); ?>">
+                                   placeholder="77 123 4567" 
+                                   value="<?php echo htmlspecialchars($registerPhoneParts['number']); ?>" style="padding-left:8px;">
                         </div>
                     </div>
 
@@ -130,6 +137,8 @@ unset($_SESSION['register_error'], $_SESSION['register_success'], $_SESSION['reg
                             <span>I agree to the <a href="<?php echo BASE_URL; ?>terms.php" class="forgot-password">Terms & Conditions</a> and <a href="<?php echo BASE_URL; ?>privacy.php" class="forgot-password">Privacy Policy</a></span>
                         </label>
                     </div>
+
+                    <?php echo ezymart_recaptcha_widget_html($registerRecaptchaCfg, 'registerRecaptchaContainer', '0 0 18px 0'); ?>
 
                     <button type="submit" class="btn-login">
                         <span>Create Account</span>
@@ -411,6 +420,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Client-side quick validation on register form submission
     var form = document.querySelector('.login-form');
+    var registerRecaptchaEnabled = <?php echo !empty($registerRecaptchaCfg['enabled']) ? 'true' : 'false'; ?>;
     if (form) {
         form.addEventListener('submit', function(e) {
             var pwd = document.getElementById('password');
@@ -427,9 +437,24 @@ document.addEventListener('DOMContentLoaded', function() {
                 pwd.focus();
                 return false;
             }
+            if (registerRecaptchaEnabled) {
+                var token = '';
+                if (typeof window.grecaptcha !== 'undefined' && typeof window.grecaptcha.getResponse === 'function') {
+                    token = window.clRenderRegisterRecaptchaWidgetId !== null
+                        ? window.grecaptcha.getResponse(window.clRenderRegisterRecaptchaWidgetId)
+                        : window.grecaptcha.getResponse();
+                }
+                if (!token) {
+                    e.preventDefault();
+                    showClientError('Please complete the Google reCAPTCHA verification checkbox before creating your account.');
+                    return false;
+                }
+            }
         });
     }
 });
 </script>
+
+<?php echo ezymart_recaptcha_script_html($registerRecaptchaCfg, 'registerRecaptchaContainer', 'clRenderRegisterRecaptcha'); ?>
 
 <?php require_once __DIR__ . '/partials/footer.php'; ?>

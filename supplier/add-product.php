@@ -9,10 +9,12 @@ $currentPage = 'add-product';
 require_once __DIR__ . '/partials/supplier-header.php';
 require_once __DIR__ . '/../dal/ProductDAL.php';
 require_once __DIR__ . '/../dal/CategoryDAL.php';
+require_once __DIR__ . '/../dal/SubcategoryDAL.php';
 
 $supplierId = (int)$_SESSION['supplier_id'];
 $productDAL = new ProductDAL();
 $categoryDAL = new CategoryDAL();
+$subcategoryDAL = new SubcategoryDAL();
 
 $product = null;
 if ($productId) {
@@ -24,6 +26,19 @@ if ($productId) {
 }
 
 $categories = $categoryDAL->getAll();
+$allSubcategories = $subcategoryDAL->getActive();
+$subcategoriesByCategory = [];
+foreach ($allSubcategories as $sub) {
+    $cid = (int)($sub['category_id'] ?? 0);
+    if ($cid > 0) {
+        $subcategoriesByCategory[$cid][] = [
+            'id' => (int)$sub['id'],
+            'name' => (string)$sub['name'],
+        ];
+    }
+}
+$selectedCategoryId = (int)($product['category_id'] ?? 0);
+$selectedSubcategoryId = (int)($product['subcategory_id'] ?? 0);
 ?>
 
 <div style="max-width:900px; margin:0 auto;">
@@ -50,20 +65,34 @@ $categories = $categoryDAL->getAll();
             <i class="fas fa-tag" style="color:var(--cl-gold); margin-right:8px;"></i> 1. Product Identity & Category
         </h4>
 
-        <div style="display:grid; grid-template-columns: 2fr 1fr; gap:18px; margin-bottom:18px;">
-            <div>
-                <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Product Title <span style="color:#ef4444;">*</span></label>
-                <input type="text" name="name" class="form-input" value="<?php echo htmlspecialchars($product['name'] ?? ''); ?>" placeholder="e.g. Pure Ceylon Alba Cinnamon Sticks 200g" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
-            </div>
+        <div style="margin-bottom:18px;">
+            <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Product Title <span style="color:#ef4444;">*</span></label>
+            <input type="text" name="name" class="form-input" value="<?php echo htmlspecialchars($product['name'] ?? ''); ?>" placeholder="e.g. Pure Ceylon Alba Cinnamon Sticks 200g" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:18px; margin-bottom:18px;">
             <div>
                 <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Category <span style="color:#ef4444;">*</span></label>
-                <select name="category_id" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
+                <select name="category_id" id="supplierProductCategory" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
                     <option value="">Select Category</option>
                     <?php foreach ($categories as $cat): ?>
-                        <option value="<?php echo $cat['id']; ?>" <?php echo ((int)($product['category_id'] ?? 0) === (int)$cat['id']) ? 'selected' : ''; ?>>
+                        <option value="<?php echo (int)$cat['id']; ?>" <?php echo ($selectedCategoryId === (int)$cat['id']) ? 'selected' : ''; ?>>
                             <?php echo htmlspecialchars($cat['name']); ?>
                         </option>
                     <?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Subcategory</label>
+                <select name="subcategory_id" id="supplierProductSubcategory" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
+                    <option value="">Select Subcategory (Optional)</option>
+                    <?php if ($selectedCategoryId > 0 && !empty($subcategoriesByCategory[$selectedCategoryId])): ?>
+                        <?php foreach ($subcategoriesByCategory[$selectedCategoryId] as $sub): ?>
+                            <option value="<?php echo $sub['id']; ?>" <?php echo ($selectedSubcategoryId === $sub['id']) ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars($sub['name']); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </select>
             </div>
         </div>
@@ -171,6 +200,7 @@ $categories = $categoryDAL->getAll();
         <div style="margin-bottom:24px;">
             <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Upload High-Resolution Photo (JPG, PNG, WebP)</label>
             <input type="file" name="image" accept="image/*" style="width:100%; padding:10px; border:1px dashed #cbd5e1; border-radius:8px; box-sizing:border-box;">
+            <span style="display:block; font-size:11.5px; color:#64748b; margin-top:6px;">Images are automatically normalized to uniform square product dimensions (800 &times; 800 px) across storefront listings.</span>
             <?php if (!empty($product['image'])): ?>
                 <div style="margin-top:10px; display:flex; align-items:center; gap:10px;">
                     <img src="<?php echo BASE_URL . $product['image']; ?>" alt="Current" style="height:60px; width:60px; object-fit:cover; border-radius:6px; border:1px solid #e2e8f0;">
@@ -184,5 +214,45 @@ $categories = $categoryDAL->getAll();
         </button>
     </form>
 </div>
+
+<script>
+(function() {
+    var subcatsByCategory = <?php echo json_encode($subcategoriesByCategory); ?>;
+    var catSelect = document.getElementById('supplierProductCategory');
+    var subSelect = document.getElementById('supplierProductSubcategory');
+    var initialSubId = <?php echo (int)$selectedSubcategoryId; ?>;
+
+    function populateSubcategories(preserveSelection) {
+        if (!catSelect || !subSelect) return;
+        var cid = catSelect.value;
+        var list = subcatsByCategory[cid] || [];
+        var currentVal = preserveSelection ? initialSubId : parseInt(subSelect.value || '0', 10);
+
+        subSelect.innerHTML = '';
+        var defaultOpt = document.createElement('option');
+        defaultOpt.value = '';
+        defaultOpt.textContent = list.length ? 'Select Subcategory (Optional)' : 'No Subcategories for This Category';
+        subSelect.appendChild(defaultOpt);
+
+        list.forEach(function(item) {
+            var opt = document.createElement('option');
+            opt.value = String(item.id);
+            opt.textContent = item.name;
+            if (currentVal && item.id === currentVal) {
+                opt.selected = true;
+            }
+            subSelect.appendChild(opt);
+        });
+        subSelect.disabled = list.length === 0;
+    }
+
+    if (catSelect) {
+        catSelect.addEventListener('change', function() {
+            populateSubcategories(false);
+        });
+        populateSubcategories(true);
+    }
+})();
+</script>
 
 <?php require_once __DIR__ . '/partials/supplier-footer.php'; ?>

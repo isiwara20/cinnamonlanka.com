@@ -30,17 +30,17 @@ class PasswordResetDAL {
     /**
      * Create a reset token
      */
-    public function createToken($email, $token, $expiresAt) {
-        // Invalidate old tokens for this email
-        $stmt = $this->conn->prepare("UPDATE " . $this->table . " SET used = 1 WHERE email = :email AND used = 0");
+    public function createToken($email, $token, $expiresAt = null) {
+        $email = trim((string)$email);
+        // Invalidate old tokens for this email (case-insensitive)
+        $stmt = $this->db->prepare("UPDATE " . $this->table . " SET used = 1 WHERE LOWER(TRIM(email)) = LOWER(:email) AND used = 0");
         $stmt->execute([':email' => $email]);
 
-        // Insert new token
-        $stmt = $this->conn->prepare("INSERT INTO " . $this->table . " (email, token, expires_at) VALUES (:email, :token, :expires_at)");
+        // Use database clock for expiry so findValidToken's NOW() check is never affected by PHP/MySQL timezone mismatch
+        $stmt = $this->conn->prepare("INSERT INTO " . $this->table . " (email, token, expires_at) VALUES (:email, :token, DATE_ADD(NOW(), INTERVAL 1 HOUR))");
         return $stmt->execute([
             ':email' => $email,
             ':token' => $token,
-            ':expires_at' => $expiresAt
         ]);
     }
 

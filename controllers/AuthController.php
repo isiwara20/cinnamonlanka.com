@@ -6,6 +6,8 @@
 
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../bll/AuthBLL.php';
+require_once __DIR__ . '/../helpers/recaptcha.php';
+require_once __DIR__ . '/../helpers/phone.php';
 require_once __DIR__ . '/../services/AsyncMailQueue.php';
 
 class AuthController {
@@ -68,11 +70,24 @@ class AuthController {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $name = trim($_POST['name'] ?? '');
             $email = trim($_POST['email'] ?? '');
-            $phone = trim($_POST['phone'] ?? '');
+            $phoneCode = trim($_POST['phone_country_code'] ?? '+94');
+            $rawPhone = trim($_POST['phone'] ?? '');
+            $phone = ezymart_combine_phone($phoneCode, $rawPhone);
             $password = $_POST['password'] ?? '';
             $confirmPassword = $_POST['confirm_password'] ?? '';
 
-            $result = $this->authBLL->register($name, $email, $password, $confirmPassword);
+            $recaptchaErr = ezymart_recaptcha_validate_post();
+            if ($recaptchaErr !== null) {
+                $_SESSION['register_error'] = $recaptchaErr;
+                $_SESSION['register_name'] = $name;
+                $_SESSION['register_email'] = $email;
+                $_SESSION['register_phone'] = $phone ?: $rawPhone;
+                $_SESSION['register_phone_country_code'] = $phoneCode;
+                header('Location: ' . BASE_URL . 'register.php');
+                exit;
+            }
+
+            $result = $this->authBLL->register($name, $email, $password, $confirmPassword, $phone ?: null);
 
             if ($result['success']) {
                 $_SESSION['register_success'] = $result['message'];
@@ -82,7 +97,8 @@ class AuthController {
                 $_SESSION['register_error'] = $result['message'];
                 $_SESSION['register_name'] = $name;
                 $_SESSION['register_email'] = $email;
-                $_SESSION['register_phone'] = $phone;
+                $_SESSION['register_phone'] = $phone ?: $rawPhone;
+                $_SESSION['register_phone_country_code'] = $phoneCode;
                 header('Location: ' . BASE_URL . 'register.php');
                 exit;
             }

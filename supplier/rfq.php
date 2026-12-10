@@ -1,15 +1,17 @@
 <?php
 /**
- * Supplier Portal - Wholesale B2B Request for Quotation (RFQ)
+ * Supplier Portal - Wholesale RFQs are managed exclusively in the Admin Portal.
  */
-$pageTitle = 'Wholesale RFQ Requests';
-$currentPage = 'rfq';
-require_once __DIR__ . '/partials/supplier-header.php';
-require_once __DIR__ . '/../dal/RfqDAL.php';
-
-$supplierId = (int)$_SESSION['supplier_id'];
-$rfqDAL = new RfqDAL();
-$rfqs = $rfqDAL->getBySupplier($supplierId);
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once __DIR__ . '/../config/app.php';
+$_SESSION['supplier_flash'] = [
+    'type' => 'info',
+    'message' => 'Wholesale RFQ inquiries are managed centrally by Cinnamon Lanka Administration.'
+];
+header('Location: ' . BASE_URL . 'supplier/index.php');
+exit;
 ?>
 
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">

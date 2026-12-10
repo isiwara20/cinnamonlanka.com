@@ -51,6 +51,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $settingsDAL->set('paykoko_sandbox', isset($_POST['paykoko_sandbox']) ? '1' : '0');
     $settingsDAL->set('paykoko_surcharge_percent', (string)max(0, (float)($_POST['paykoko_surcharge_percent'] ?? 13)));
 
+    if (isset($_POST['marketplace_commission_percent'])) {
+        $settingsDAL->set('marketplace_commission_percent', number_format(max(0, min(100, (float)$_POST['marketplace_commission_percent'])), 2, '.', ''));
+    }
+    if (isset($_POST['payment_processing_fee_percent'])) {
+        $settingsDAL->set('payment_processing_fee_percent', number_format(max(0, min(100, (float)$_POST['payment_processing_fee_percent'])), 2, '.', ''));
+    }
+    if (isset($_POST['payment_processing_fee_fixed'])) {
+        $settingsDAL->set('payment_processing_fee_fixed', number_format(max(0, (float)$_POST['payment_processing_fee_fixed']), 2, '.', ''));
+    }
+
     ezymart_payment_settings(true);
     admin_redirect_after_post('admin/payment-methods.php', 'success', 'Payment settings saved successfully!');
 }
@@ -60,6 +70,9 @@ $codEnabled = $settings['cod_enabled'] ? '1' : '0';
 $cardEnabled = $settings['card_enabled'] ? '1' : '0';
 $activeGateway = $settings['active_gateway'];
 $g = $settings['gateways'];
+$marketplaceCommissionPercent = $settingsDAL->get('marketplace_commission_percent') ?? '1.00';
+$paymentProcessingFeePercent = $settingsDAL->get('payment_processing_fee_percent') ?? '2.50';
+$paymentProcessingFeeFixed = $settingsDAL->get('payment_processing_fee_fixed') ?? '0.00';
 
 $callbackExamples = [];
 foreach (ezymart_payment_gateway_ids() as $gid) {
@@ -194,6 +207,28 @@ $inputStyle = 'width:100%; padding:11px 14px; border:1.5px solid #e4e8f0; border
                                 <option value="<?php echo htmlspecialchars($id); ?>" <?php echo $activeGateway === $id ? 'selected' : ''; ?>><?php echo htmlspecialchars($label); ?></option>
                                 <?php endforeach; ?>
                             </select>
+                        </div>
+                    </div>
+
+                    <div class="gateway-panel">
+                        <h3><i class="fas fa-percentage" style="color:#B37812;"></i> Payment Processing &amp; Settlement Fees</h3>
+                        <p class="gateway-desc">Configure the platform payment processing fee and marketplace commission applied to new orders and supplier settlements (synced with Site Settings).</p>
+                        <div class="gateway-grid">
+                            <div class="form-group">
+                                <label>Payment Processing Fee (%)</label>
+                                <input type="number" name="payment_processing_fee_percent" value="<?php echo htmlspecialchars((string)$paymentProcessingFeePercent); ?>" min="0" max="100" step="0.01" style="<?php echo $inputStyle; ?>">
+                                <span class="form-help">Deducted per order item (default 2.50%)</span>
+                            </div>
+                            <div class="form-group">
+                                <label>Fixed Processing Fee (LKR)</label>
+                                <input type="number" name="payment_processing_fee_fixed" value="<?php echo htmlspecialchars((string)$paymentProcessingFeeFixed); ?>" min="0" step="0.01" style="<?php echo $inputStyle; ?>">
+                                <span class="form-help">Optional flat surcharge per order item (LKR)</span>
+                            </div>
+                            <div class="form-group">
+                                <label>Default Marketplace Commission (%)</label>
+                                <input type="number" name="marketplace_commission_percent" value="<?php echo htmlspecialchars((string)$marketplaceCommissionPercent); ?>" min="0" max="100" step="0.01" style="<?php echo $inputStyle; ?>">
+                                <span class="form-help">Standard platform commission (default 1.00%)</span>
+                            </div>
                         </div>
                     </div>
 

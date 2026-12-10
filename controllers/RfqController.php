@@ -8,6 +8,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../dal/RfqDAL.php';
 require_once __DIR__ . '/../helpers/rfq_notifications.php';
+require_once __DIR__ . '/../helpers/recaptcha.php';
 require_once __DIR__ . '/../services/AsyncMailQueue.php';
 
 class RfqController {
@@ -47,6 +48,12 @@ class RfqController {
         // CSRF verification if session token exists
         if (isset($_POST['csrf_token']) && isset($_SESSION['csrf_token']) && !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
             $_SESSION['rfq_error'] = 'Invalid security token. Please try again.';
+            $this->redirect(BASE_URL . 'rfq.php');
+        }
+
+        $recaptchaErr = ezymart_recaptcha_validate_post();
+        if ($recaptchaErr !== null) {
+            $_SESSION['rfq_error'] = $recaptchaErr;
             $this->redirect(BASE_URL . 'rfq.php');
         }
 

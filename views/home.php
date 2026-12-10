@@ -82,7 +82,7 @@ if (!function_exists('resolve_category_icon')) {
 
 try {
     $productDAL = new ProductDAL();
-    $featuredProducts = $productDAL->getLatest(8);
+    $featuredProducts = $productDAL->getTopSellingLastMonth(8);
 } catch (Exception $e) {}
 
 try {
@@ -564,8 +564,9 @@ try {
 .mega-deals-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
 .mega-deal-card { background: #fff; border: 1px solid #eee; border-radius: 12px; overflow: hidden; transition: all 0.3s; position: relative; display: flex; flex-direction: column; }
 .mega-deal-card:hover { transform: translateY(-4px); box-shadow: 0 8px 28px rgba(0,0,0,0.08); border-color: #ef4444; }
-.mega-deal-img-wrap { position: relative; background: #f8f9fb; padding: 16px; }
-.mega-deal-img-wrap img { width: 100%; height: 160px; object-fit: contain; }
+.mega-deal-img-wrap { position: relative; background: #f8f9fb; padding: 0; aspect-ratio: 1 / 1; overflow: hidden; }
+.mega-deal-img-wrap a { display: block; width: 100%; height: 100%; }
+.mega-deal-img-wrap img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .mega-deal-img-wrap .deal-discount { position: absolute; top: 10px; left: 10px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px; }
 .mega-deal-body { padding: 14px; flex: 1; display: flex; flex-direction: column; }
 .mega-deal-category { font-size: 10px; color: var(--blue-primary); font-weight: 600; text-transform: uppercase; margin-bottom: 4px; }
@@ -577,7 +578,7 @@ try {
 .mega-deal-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; border: none; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s; width: 100%; font-family: 'Poppins', sans-serif; }
 .mega-deal-btn:hover { background: linear-gradient(135deg, #dc2626, #b91c1c); }
 @media (max-width: 992px) { .mega-deals-grid { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 768px) { .mega-deals-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } .mega-deal-img-wrap img { height: 120px; } }
+@media (max-width: 768px) { .mega-deals-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } }
 .products-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
 
 /* ===== Skincare split promo ===== */

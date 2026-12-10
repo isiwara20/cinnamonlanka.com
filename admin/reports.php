@@ -7,6 +7,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../dal/ReportDAL.php';
 require_once __DIR__ . '/../dal/SupplierDAL.php';
 require_once __DIR__ . '/../dal/CategoryDAL.php';
+require_once __DIR__ . '/../dal/SettlementDAL.php';
 
 if (!isset($_SESSION['is_admin']) || $_SESSION['is_admin'] !== true) {
     header('Location: ' . BASE_URL . 'login.php');
@@ -16,6 +17,9 @@ if (!isset($_SESSION['is_admin']) || $_SESSION['is_admin'] !== true) {
 $reportDAL = new ReportDAL();
 $supplierDAL = new SupplierDAL();
 $categoryDAL = new CategoryDAL();
+$settlementDAL = new SettlementDAL();
+$commRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultCommissionRate());
+$feeRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultPaymentProcessingFeeRate());
 
 $currentPage = 'reports';
 $adminName = $_SESSION['user_name'] ?? 'Admin';
@@ -101,7 +105,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
         ReportDAL::outputCsv($filename, $headers, $rows);
     } elseif ($reportType === 'suppliers') {
         $filename = "supplier_financial_report_{$timestamp}.csv";
-        $headers = ['Supplier Code', 'Business Name', 'Contact Person', 'Phone', 'Total Orders', 'Units Sold', 'Gross Sales (LKR)', '1% Platform Commission (LKR)', '2.5% Payment Fee (LKR)', 'Net Payable (LKR)', 'Settled (LKR)', 'Pending Settlement (LKR)'];
+        $headers = ['Supplier Code', 'Business Name', 'Contact Person', 'Phone', 'Total Orders', 'Units Sold', 'Gross Sales (LKR)', "{$commRateLabel}% Platform Commission (LKR)", "{$feeRateLabel}% Payment Fee (LKR)", 'Net Payable (LKR)', 'Settled (LKR)', 'Pending Settlement (LKR)'];
         $rows = [];
         foreach ($reportData as $r) {
             $rows[] = [
@@ -821,8 +825,8 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                                         <th>Location</th>
                                         <th>Items</th>
                                         <th>Gross Total</th>
-                                        <th>1% Comm</th>
-                                        <th>2.5% Fee</th>
+                                        <th><?php echo $commRateLabel; ?>% Comm</th>
+                                        <th><?php echo $feeRateLabel; ?>% Fee</th>
                                         <th>Net Payable</th>
                                         <th>Fulfillment</th>
                                         <th>Payment</th>
@@ -901,8 +905,8 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
                                         <th>Total Orders</th>
                                         <th>Units Sold</th>
                                         <th>Gross Sales</th>
-                                        <th>1% Comm</th>
-                                        <th>2.5% Fee</th>
+                                        <th><?php echo $commRateLabel; ?>% Comm</th>
+                                        <th><?php echo $feeRateLabel; ?>% Fee</th>
                                         <th>Net Payable</th>
                                         <th>Disbursed</th>
                                         <th>Pending Payout</th>

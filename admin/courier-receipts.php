@@ -161,9 +161,20 @@ $pendingWithoutReceipt = (int)$pendingStmt->fetch()['cnt'];
                                                     <?php echo ucfirst(str_replace('_', ' ', $st)); ?>
                                                 </span>
                                             </td>
-                                            <td style="padding:14px 18px; text-align:right;">
+                                            <td style="padding:14px 18px; text-align:right; white-space:nowrap;">
+                                                <a href="print-packing-slip.php?id=<?php echo (int)$o['id']; ?>" target="_blank" style="background:#1E1510; color:#fff; padding:6px 10px; border-radius:6px; font-size:11.5px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:4px; margin-right:4px;" title="Print Packing Slip">
+                                                    <i class="fas fa-file-invoice"></i> Slip
+                                                </a>
+                                                <a href="print-label.php?id=<?php echo (int)$o['id']; ?>" target="_blank" style="background:#fff; color:#1E1510; border:1px solid #cbd5e1; padding:5px 10px; border-radius:6px; font-size:11.5px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:4px; margin-right:4px;" title="Print Shipping Label">
+                                                    <i class="fas fa-tag"></i> Label
+                                                </a>
+                                                <?php if (!empty($o['tracking_id']) || !empty($o['courier_tracking_number'])): ?>
+                                                <button type="button" onclick="openLiveTrackModal(<?php echo (int)$o['id']; ?>, <?php echo htmlspecialchars(json_encode($o['order_number'])); ?>)" style="background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:5px 10px; border-radius:6px; font-size:11.5px; cursor:pointer; font-weight:600; margin-right:4px;" title="Live Tracking API">
+                                                    <i class="fas fa-satellite-dish"></i> Live Track
+                                                </button>
+                                                <?php endif; ?>
                                                 <button onclick="openVerifyModal(<?php echo htmlspecialchars(json_encode($o)); ?>)" style="background:var(--admin-btn-color, #B37812); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:12px; cursor:pointer; font-weight:600;">
-                                                    <i class="fas fa-check-circle"></i> Verify / Update Status
+                                                    <i class="fas fa-check-circle"></i> Inspect / Dispatch
                                                 </button>
                                             </td>
                                         </tr>
@@ -190,12 +201,24 @@ $pendingWithoutReceipt = (int)$pendingStmt->fetch()['cnt'];
                 <input type="hidden" name="order_id" id="verifyOrderId">
 
                 <div style="margin-bottom:16px;">
-                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Update Order Fulfillment Status</label>
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Hub Inspection &amp; Customer Dispatch Status</label>
                     <select name="order_status" id="verifyStatus" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
-                        <option value="shipped">Shipped (Verified waybill handed to carrier)</option>
-                        <option value="in_transit">In Transit (International flight / customs transit)</option>
-                        <option value="delivered">Delivered (Customer receipt verified)</option>
+                        <option value="processing">Received &amp; Inspected at Hub (Ready for Packing Slip &amp; Label)</option>
+                        <option value="shipped">Dispatched to Customer (Attach Packing Slip &amp; Label)</option>
+                        <option value="in_transit">In Transit to Customer</option>
+                        <option value="delivered">Delivered to Customer</option>
                     </select>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+                    <div>
+                        <label style="display:block; font-size:12px; font-weight:600; color:#334155; margin-bottom:5px;">Outbound Customer Courier (Optional override)</label>
+                        <input type="text" name="courier_company" id="verifyCourierCompany" placeholder="e.g. DHL Express" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13px;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:12px; font-weight:600; color:#334155; margin-bottom:5px;">Outbound Tracking Number (Optional override)</label>
+                        <input type="text" name="tracking_id" id="verifyTrackingId" placeholder="Customer tracking AWB" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13px;">
+                    </div>
                 </div>
 
                 <div style="margin-bottom:20px;">
@@ -208,6 +231,17 @@ $pendingWithoutReceipt = (int)$pendingStmt->fetch()['cnt'];
                     <button type="submit" style="background:var(--admin-btn-color, #B37812); color:#fff; border:none; padding:10px 20px; border-radius:6px; font-weight:600; cursor:pointer;">Confirm Verification</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- LIVE TRACKING MODAL -->
+    <div id="liveTrackModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+        <div style="background:#fff; border-radius:12px; max-width:560px; width:100%; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.2); max-height:85vh; overflow-y:auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
+                <h3 style="font-size:16px; font-weight:700; color:#1E1510; margin:0;" id="liveTrackModalTitle">Live Shipment Tracking</h3>
+                <button onclick="document.getElementById('liveTrackModal').style.display='none'" style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">&times;</button>
+            </div>
+            <div id="liveTrackModalBody" style="font-size:13px; color:#334155;">Loading carrier status...</div>
         </div>
     </div>
 
@@ -239,10 +273,54 @@ $pendingWithoutReceipt = (int)$pendingStmt->fetch()['cnt'];
 
     function openVerifyModal(order) {
         document.getElementById('verifyOrderId').value = order.id;
-        document.getElementById('verifyModalTitle').innerText = 'Verify Shipment #' + order.order_number;
+        document.getElementById('verifyModalTitle').innerText = 'Hub Inspection & Dispatch #' + order.order_number;
         var st = order.order_status || order.status || '';
-        document.getElementById('verifyStatus').value = (st === 'delivered' ? 'delivered' : 'shipped');
+        document.getElementById('verifyStatus').value = ['processing', 'shipped', 'in_transit', 'delivered'].includes(st) ? st : 'processing';
+        if (document.getElementById('verifyCourierCompany')) {
+            document.getElementById('verifyCourierCompany').value = order.courier_company || '';
+        }
+        if (document.getElementById('verifyTrackingId')) {
+            document.getElementById('verifyTrackingId').value = order.tracking_id || order.courier_tracking_number || '';
+        }
         document.getElementById('verifyModal').style.display = 'flex';
+    }
+
+    function openLiveTrackModal(orderId, orderNumber) {
+        document.getElementById('liveTrackModalTitle').innerText = 'Live Carrier Tracking — Order #' + orderNumber;
+        var bodyEl = document.getElementById('liveTrackModalBody');
+        bodyEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Querying courier tracking API...';
+        document.getElementById('liveTrackModal').style.display = 'flex';
+        fetch('<?php echo BASE_URL; ?>controllers/CourierController.php?action=live_track&order_id=' + orderId)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (!data || !data.success) {
+                    bodyEl.textContent = 'Unable to load live tracking info.';
+                    return;
+                }
+                var html = '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:14px;">'
+                    + '<div><strong>Carrier:</strong> ' + String(data.carrier || '—').replace(/</g, '&lt;') + '</div>'
+                    + '<div><strong>Tracking No:</strong> <code>' + String(data.tracking_number || '—').replace(/</g, '&lt;') + '</code></div>'
+                    + '<div><strong>Current Status:</strong> ' + String(data.status || 'Processing').replace(/</g, '&lt;') + '</div>'
+                    + '<div><strong>Location:</strong> ' + String(data.location || '—').replace(/</g, '&lt;') + '</div>';
+                if (data.carrier_url && data.tracking_number) {
+                    html += '<div style="margin-top:8px;"><a href="' + data.carrier_url + '" target="_blank" rel="noopener" style="color:#B37812;font-weight:600;">Open Official Carrier Tracking &rarr;</a></div>';
+                }
+                html += '</div>';
+                var events = Array.isArray(data.events) ? data.events : [];
+                if (events.length) {
+                    html += events.map(function(ev) {
+                        return '<div style="padding:8px 0;border-bottom:1px solid #f1f5f9;">'
+                            + '<div style="font-size:11px;color:#64748b;">' + String(ev.timestamp || '').replace(/</g, '&lt;') + (ev.location ? ' • ' + String(ev.location).replace(/</g, '&lt;') : '') + '</div>'
+                            + '<div style="font-weight:600;color:#1E1510;">' + String(ev.status || '').replace(/</g, '&lt;') + '</div>'
+                            + (ev.description ? '<div style="font-size:12px;color:#475569;">' + String(ev.description).replace(/</g, '&lt;') + '</div>' : '')
+                            + '</div>';
+                    }).join('');
+                } else {
+                    html += '<p style="color:#64748b;">No scan events recorded yet.</p>';
+                }
+                bodyEl.innerHTML = html;
+            })
+            .catch(function() { bodyEl.textContent = 'Tracking lookup failed.'; });
     }
     </script>
 </body>

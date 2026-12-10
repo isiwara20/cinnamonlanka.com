@@ -9,7 +9,9 @@ require_once __DIR__ . '/../dal/CartDAL.php';
 require_once __DIR__ . '/../dal/CouponDAL.php';
 require_once __DIR__ . '/../dal/PointsDAL.php';
 require_once __DIR__ . '/../helpers/payment.php';
+require_once __DIR__ . '/../helpers/phone.php';
 require_once __DIR__ . '/../services/AsyncMailQueue.php';
+require_once __DIR__ . '/../services/CourierApiService.php';
 
 // Must be logged in
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
@@ -67,7 +69,7 @@ $orderNumber = 'AB' . date('ymd') . strtoupper(substr(uniqid(), -4));
 // Get form data
 $fullName = trim($_POST['full_name'] ?? '');
 $email = trim($_POST['email'] ?? '');
-$phone = trim($_POST['phone'] ?? '');
+$phone = ezymart_combine_phone($_POST['phone_country_code'] ?? '+94', $_POST['phone'] ?? '');
 $district = trim($_POST['district'] ?? '');
 $city = trim($_POST['city'] ?? '');
 $postalCode = trim($_POST['postal_code'] ?? '');
@@ -77,6 +79,13 @@ $notes = trim($_POST['notes'] ?? '');
 $deliveryMethod = $_POST['delivery_method'] ?? 'standard';
 $paymentMethod = $_POST['payment_method'] ?? 'cod';
 $savedAddressId = $_POST['saved_address_id'] ?? 'new';
+
+$codEnabled = ($settingsDAL->get('payment_cod_enabled', '1') ?? '1') === '1';
+if ($paymentMethod === 'cod' && !$codEnabled) {
+    $_SESSION['checkout_error'] = 'Cash on Delivery is currently disabled by the administrator. Please select an online payment method.';
+    header('Location: ' . BASE_URL . 'checkout.php');
+    exit;
+}
 
 // If using a saved address, load it (Sri Lanka addresses)
 if ($savedAddressId !== 'new' && !empty($savedAddressId)) {
@@ -116,8 +125,11 @@ if ($savedAddressId !== 'new' && !empty($savedAddressId)) {
     }
 }
 
-// Recalculate delivery after address/country resolution
-$deliveryFee = $shippingDAL->calculateFee($shippingCountry, $subtotal);
+// Recalculate delivery via Courier API service after address/country resolution
+$courierApiService = new CourierApiService();
+$cartWeightKg = CourierApiService::estimateCartWeightKg($cartItems);
+$deliveryQuote = $courierApiService->resolveSelectedFee($shippingCountry, $subtotal, $deliveryMethod, $cartWeightKg, $city, $postalCode);
+$deliveryFee = (int)$deliveryQuote['fee'];
 $total = $subtotal - $discount + $deliveryFee;
 $pointsToEarn = PointsDAL::calculatePoints($total);
 

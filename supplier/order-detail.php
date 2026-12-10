@@ -13,11 +13,19 @@ $currentPage = 'orders';
 require_once __DIR__ . '/partials/supplier-header.php';
 require_once __DIR__ . '/../dal/OrderDAL.php';
 require_once __DIR__ . '/../dal/CourierDAL.php';
+require_once __DIR__ . '/../dal/SettlementDAL.php';
 require_once __DIR__ . '/../helpers/order_notifications.php';
 
 $supplierId = (int)$_SESSION['supplier_id'];
 $orderDAL = new OrderDAL();
 $courierDAL = new CourierDAL();
+$settlementDAL = new SettlementDAL();
+$defaultCommRate = $settlementDAL->getDefaultCommissionRate();
+$defaultFeeRate = $settlementDAL->getDefaultPaymentProcessingFeeRate();
+$defaultFixedFee = $settlementDAL->getDefaultPaymentProcessingFixedFee();
+$commRateLabel = SettlementDAL::formatRateLabel($defaultCommRate);
+$feeRateLabel = SettlementDAL::formatRateLabel($defaultFeeRate);
+$fixedFeeSuffix = $defaultFixedFee > 0 ? ' + LKR ' . number_format($defaultFixedFee, 2) : '';
 
 // Handle status change from supplier order detail
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['update_order_status'])) {
@@ -33,11 +41,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['update_order_
         } else {
             $oldStatus = $curOrder['order_status'] ?? 'pending';
             $orderDAL->updateOrderStatus($orderId, $newStatus);
-            $courierDAL->logStatusHistory($orderId, $oldStatus, $newStatus, 'supplier', $supplierId, 'Supplier order detail status update');
-            lumak_dispatch_order_status_notifications($orderId, $newStatus);
+            $courierDAL->logStatusHistory($orderId, $oldStatus, $newStatus, 'supplier', $supplierId, 'Supplier order detail hub update');
             $_SESSION['supplier_flash'] = [
                 'type' => 'success',
-                'message' => 'Order status updated to ' . $validStatuses[$newStatus]['label'] . '. Notification email sent to customer.'
+                'message' => 'Order status updated to ' . $validStatuses[$newStatus]['label'] . '.'
             ];
         }
         header("Location: order-detail.php?id=$orderId");
@@ -76,10 +83,15 @@ $supplierNet = 0;
 
 foreach ($supplierItems as $item) {
     $itemGross = (float)($item['total'] ?? ($item['price'] * $item['quantity']));
+    $ded = $settlementDAL->calculateDeductions($itemGross);
+    $itemComm = (float)($item['commission_amount'] ?? $item['marketplace_commission'] ?? $ded['comm_amount']);
+    $itemFee = (float)($item['payment_fee_amount'] ?? $item['payment_processing_fee'] ?? $ded['fee_amount']);
+    $itemNet = (float)($item['supplier_net_payable'] ?? max(0.00, round($itemGross - $itemComm - $itemFee, 2)));
+
     $supplierGross += $itemGross;
-    $supplierComm += (float)($item['marketplace_commission'] ?? ($itemGross * 0.01));
-    $supplierFee += (float)($item['payment_processing_fee'] ?? ($itemGross * 0.025));
-    $supplierNet += (float)($item['supplier_net_payable'] ?? ($itemGross - ($itemGross * 0.035)));
+    $supplierComm += $itemComm;
+    $supplierFee += $itemFee;
+    $supplierNet += $itemNet;
 }
 ?>
 
@@ -113,12 +125,9 @@ foreach ($supplierItems as $item) {
         </p>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" onclick="printPackingSlip(<?php echo $orderId; ?>)" class="btn-gold" style="background:#1E1510; border-color:#1E1510;">
-            <i class="fas fa-file-invoice"></i> Print Packing Slip
-        </button>
-        <button type="button" onclick="printShippingLabel(<?php echo $orderId; ?>)" class="btn-gold" style="background:#B37812; border-color:#B37812;">
-            <i class="fas fa-print"></i> Shipping Label
-        </button>
+        <span style="display:inline-flex; align-items:center; gap:6px; background:#FAF6EE; border:1px solid #ead7b7; color:#96600A; padding:8px 14px; border-radius:8px; font-size:12px; font-weight:600;">
+            <i class="fas fa-warehouse"></i> Courier Items to Cinnamon Lanka Hub
+        </span>
     </div>
 </div>
 
@@ -188,11 +197,11 @@ foreach ($supplierItems as $item) {
                     <strong>LKR <?php echo number_format($supplierGross, 2); ?></strong>
                 </div>
                 <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:13.5px;">
-                    <span style="color:#64748b;">Marketplace Commission (1%):</span>
+                    <span style="color:#64748b;">Marketplace Commission (<?php echo $commRateLabel; ?>%):</span>
                     <strong style="color:var(--cl-gold);">-LKR <?php echo number_format($supplierComm, 2); ?></strong>
                 </div>
                 <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:13.5px;">
-                    <span style="color:#64748b;">Payment Processing Fee (2.5%):</span>
+                    <span style="color:#64748b;">Payment Processing Fee (<?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?>):</span>
                     <strong style="color:#64748b;">-LKR <?php echo number_format($supplierFee, 2); ?></strong>
                 </div>
                 <div style="display:flex; justify-content:space-between; padding-top:10px; border-top:1px dashed #cbd5e1; font-size:15px;">
@@ -205,10 +214,10 @@ foreach ($supplierItems as $item) {
         <!-- COURIER RECEIPT UPLOAD SECTION -->
         <div id="courierUpload" style="background:#fff; border-radius:12px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,0.06); border-top:4px solid var(--cl-gold);">
             <h4 style="font-size:16px; font-weight:700; color:#1E1510; margin-bottom:8px;">
-                <i class="fas fa-file-invoice" style="color:var(--cl-gold); margin-right:8px;"></i> Mandatory Courier Waybill / Receipt Upload
+                <i class="fas fa-file-invoice" style="color:var(--cl-gold); margin-right:8px;"></i> Courier Waybill / Receipt Upload (Send to Cinnamon Lanka Hub)
             </h4>
             <p style="font-size:13px; color:#64748b; margin-bottom:20px;">
-                As mandated by Cinnamon Lanka marketplace export policy, order status cannot advance to <strong>"Shipped"</strong> without an official courier receipt or consignment note.
+                Package the ordered items securely and courier them directly to the Cinnamon Lanka Receiving &amp; Inspection Hub. Upload your courier receipt/waybill below so our team can receive, inspect, attach official packing slips/labels, and dispatch to the customer.
             </p>
 
             <?php if (!empty($order['courier_receipt_path'])): ?>
@@ -276,35 +285,36 @@ foreach ($supplierItems as $item) {
                 </div>
 
                 <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; margin-bottom:18px; display:flex; align-items:center; gap:10px;">
-                    <i class="fas fa-paper-plane" style="color:var(--cl-gold); font-size:16px;"></i>
+                    <i class="fas fa-shield-alt" style="color:var(--cl-gold); font-size:16px;"></i>
                     <span style="font-size:12.5px; color:#475569;">
-                        <strong>Automatic Customer Notification:</strong> The courier provider name and tracking ID will be automatically dispatched via email to the customer upon submission.
+                        <strong>Cinnamon Lanka Hub Inspection:</strong> Once received and inspected at our hub, Cinnamon Lanka prints the customer packing slip and shipping label and handles final dispatch.
                     </span>
                 </div>
 
                 <button type="submit" class="btn-gold" style="width:100%; justify-content:center; padding:12px; font-size:14px;">
-                    <i class="fas fa-upload"></i> <?php echo !empty($order['courier_receipt_path']) ? 'Update Courier Receipt & Dispatch Customer Email' : 'Upload Receipt, Advance to Shipped & Email Customer'; ?>
+                    <i class="fas fa-upload"></i> <?php echo !empty($order['courier_receipt_path']) ? 'Update Hub Courier Waybill' : 'Submit Hub Courier Receipt & Tracking ID'; ?>
                 </button>
             </form>
         </div>
     </div>
 
-    <!-- RIGHT COLUMN: SHIPPING ADDRESS & STATUS HISTORY -->
+    <!-- RIGHT COLUMN: HUB DISPATCH DESTINATION & STATUS HISTORY -->
     <div>
-        <!-- SHIPPING ADDRESS CARD -->
-        <div style="background:#fff; border-radius:12px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,0.06); margin-bottom:24px;">
+        <!-- CINNAMON LANKA HUB DESTINATION CARD (Customer details kept confidential) -->
+        <div style="background:#fff; border-radius:12px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,0.06); margin-bottom:24px; border-top:3px solid var(--cl-gold);">
             <h4 style="font-size:15px; font-weight:700; color:#1E1510; margin-bottom:16px; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
-                <i class="fas fa-map-marker-alt" style="color:var(--cl-gold); margin-right:8px;"></i> Shipping Destination
+                <i class="fas fa-warehouse" style="color:var(--cl-gold); margin-right:8px;"></i> Dispatch Destination (Cinnamon Lanka Hub)
             </h4>
-            <div style="font-size:13.5px; line-height:1.6; color:#334155;">
-                <div style="font-weight:700; font-size:14px; color:#1E1510;"><?php echo htmlspecialchars($order['shipping_name'] ?? $order['full_name'] ?? 'Recipient'); ?></div>
-                <div><?php echo htmlspecialchars($order['shipping_address'] ?? trim(($order['address_1'] ?? '') . ' ' . ($order['address_2'] ?? ''))); ?></div>
-                <div><?php echo htmlspecialchars($order['shipping_city'] ?? $order['city'] ?? ''); ?><?php echo !empty($order['district']) ? ', ' . htmlspecialchars($order['district']) : ''; ?> <?php echo htmlspecialchars($order['shipping_postal_code'] ?? $order['postal_code'] ?? ''); ?></div>
-                <div style="font-weight:600; color:var(--cl-gold); margin-top:4px;">
-                    <?php echo htmlspecialchars($order['shipping_country'] ?? 'Sri Lanka'); ?>
-                </div>
+            <div style="font-size:13.5px; line-height:1.65; color:#334155;">
+                <div style="font-weight:700; font-size:14px; color:#1E1510;"><?php echo htmlspecialchars(SITE_NAME); ?> — Receiving &amp; QC Desk</div>
+                <div><?php echo htmlspecialchars(function_exists('store_address') ? store_address() : STORE_LOCATION); ?></div>
+                <div style="font-weight:600; color:var(--cl-gold); margin-top:4px;">Sri Lanka</div>
                 <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #e2e8f0; font-size:12.5px; color:#64748b;">
-                    <i class="fas fa-phone"></i> <?php echo htmlspecialchars($order['shipping_phone'] ?? $order['phone'] ?? 'Protected'); ?>
+                    <div><i class="fas fa-phone"></i> <?php echo htmlspecialchars(function_exists('store_phone_1') ? store_phone_1() : STORE_PHONE_1); ?></div>
+                    <div><i class="fas fa-envelope"></i> <?php echo htmlspecialchars(function_exists('store_email') ? store_email() : STORE_EMAIL); ?></div>
+                </div>
+                <div style="margin-top:12px; background:#FAF6EE; border:1px solid #ead7b7; border-radius:8px; padding:10px 12px; font-size:12px; color:#78350f;">
+                    <i class="fas fa-user-shield" style="margin-right:4px;"></i> Customer contact details are kept confidential. Label your parcel with Order <strong>#<?php echo htmlspecialchars($order['order_number']); ?></strong> and send to Cinnamon Lanka Hub.
                 </div>
             </div>
         </div>

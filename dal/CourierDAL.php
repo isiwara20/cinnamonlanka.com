@@ -53,8 +53,7 @@ class CourierDAL
             courier_notes = :notes,
             courier_uploaded_at = CURRENT_TIMESTAMP,
             courier_uploaded_by_supplier_id = :sid,
-            order_status = 'shipped',
-            status = 'shipped',
+            order_status = 'awaiting_admin_verification',
             updated_at = CURRENT_TIMESTAMP
             WHERE id = :oid";
 
@@ -71,7 +70,14 @@ class CourierDAL
         ]);
 
         if ($ok) {
-            $this->logStatusHistory($orderId, $oldStatus, 'shipped', 'supplier', $supplierId, "Courier waybill uploaded: $courierCompany, tracking: $trackingNumber");
+            $this->logStatusHistory(
+                $orderId,
+                $oldStatus,
+                'awaiting_admin_verification',
+                'supplier',
+                $supplierId,
+                "Supplier dispatched parcel to Cinnamon Lanka Hub via $courierCompany (Waybill: $trackingNumber)"
+            );
         }
 
         return $ok;

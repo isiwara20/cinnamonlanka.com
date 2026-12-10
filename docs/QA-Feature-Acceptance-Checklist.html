@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cinnamon Lanka — QA Feature Acceptance Checklist</title>
+<style>
+  :root { --gold:#B37812; --ink:#1E1510; --line:#e6dfd4; --soft:#faf7f2; --fail:#9b1c1c; --pass:#166534; }
+  * { box-sizing: border-box; }
+  body { margin:0; color:var(--ink); font:14px/1.45 "Segoe UI", Calibri, Arial, sans-serif; background:#fff; }
+  .wrap { max-width:980px; margin:0 auto; padding:32px 28px 64px; }
+  h1 { font-size:26px; margin:0 0 4px; letter-spacing:-.02em; }
+  h2 { font-size:18px; margin:32px 0 8px; padding-bottom:6px; border-bottom:2px solid var(--gold); }
+  h3 { font-size:15px; margin:22px 0 6px; }
+  p { margin:8px 0; }
+  .kicker { color:var(--gold); font-weight:700; letter-spacing:.08em; font-size:12px; text-transform:uppercase; }
+  .meta { width:100%; border-collapse:collapse; margin:14px 0 8px; }
+  .meta th, .meta td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  .meta th { width:180px; background:var(--soft); font-weight:600; }
+  table.cases { width:100%; border-collapse:collapse; margin:8px 0 16px; font-size:12.5px; }
+  table.cases th, table.cases td { border:1px solid var(--line); padding:6px 7px; vertical-align:top; }
+  table.cases th { background:#1E1510; color:#fff; font-weight:600; text-align:left; }
+  table.cases tr:nth-child(even) td { background:#fcfbf9; }
+  .id { white-space:nowrap; font-weight:700; color:var(--gold); width:72px; }
+  .res { width:78px; }
+  ol, ul { margin:6px 0 10px 20px; padding:0; }
+  .box { background:var(--soft); border:1px solid var(--line); border-left:4px solid var(--gold); padding:10px 14px; margin:12px 0; }
+  .rule { background:#fff7ed; border:1px solid #f3d7a4; padding:10px 14px; margin:10px 0; }
+  .sign td { height:36px; }
+  .small { color:#5c534c; font-size:12px; }
+  @media print {
+    .wrap { max-width:none; padding:0; }
+    h2 { break-after:avoid; }
+    table.cases { break-inside:auto; }
+    tr { break-inside:avoid; }
+    a { color:inherit; text-decoration:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<p class="kicker">Cinnamon Lanka (Pvt) Ltd · cinnamonlanka.com</p>
+<h1>QA Feature Acceptance Checklist</h1>
+<p>Use this document to confirm every customer, supplier, and admin feature works before release. A feature is accepted only when every test case in its section is <strong>Pass</strong>. The release is accepted only when every section is accepted and the sign-off at the end is complete.</p>
+
+<table class="meta">
+  <tr><th>Product</th><td>Cinnamon Lanka marketplace (storefront, supplier portal, admin)</td></tr>
+  <tr><th>Environment under test</th><td>URL: ________________________ &nbsp; Date: ______________</td></tr>
+  <tr><th>Build / notes</th><td></td></tr>
+  <tr><th>Tester</th><td>Name: ________________________ &nbsp; Role: QA</td></tr>
+  <tr><th>Browsers (required)</th><td>Latest Chrome, latest Edge, and one mobile width (phone, about 390px). Repeat the critical path (section 1) on all three.</td></tr>
+  <tr><th>Test accounts</th><td>
+    Customer: email / password provided by the project owner<br>
+    Supplier (verified): provided by the project owner<br>
+    Admin (full permissions): provided by the project owner<br>
+    Second admin with limited permissions: needed for RBAC cases<br>
+    Do not write live passwords into this document or into screenshots that will be shared outside the team.
+  </td></tr>
+  <tr><th>Result codes</th><td><strong>Pass</strong> — matches expected result. <strong>Fail</strong> — does not. Log a defect. <strong>Blocked</strong> — cannot run because a dependency failed or an external service (SMS, payment gateway, Google/Facebook) is not configured. Blocked is not a pass. The owner must either fix it or formally waive that case in writing on the sign-off page.</td></tr>
+</table>
+
+<div class="box">
+  <strong>How to test.</strong> Follow the steps in order inside each case. Compare what you see with the Expected column. Record Pass, Fail, or Blocked in Result, and the defect ID if it fails. Attach a screenshot for every Fail. Do not skip a case because a nearby case passed.
+</div>
+
+<div class="rule">
+  <strong>Release rule.</strong> Count every case in this document. Release is allowed only when Fail = 0 and every Blocked case has a written waiver that names the case ID, the reason, and who accepted the risk. Anything else is not 100%.
+</div>
+
+<h2>0. Before you start</h2>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Check</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">PRE-01</td><td>Open the storefront home page while logged out.</td><td>Page loads with logo, search, cart, category bar, and no PHP error, blank page, or broken image in the header.</td><td></td></tr>
+    <tr><td class="id">PRE-02</td><td>Open <code>/admin/</code> while logged out.</td><td>Login screen appears. Dashboard data is not visible.</td><td></td></tr>
+    <tr><td class="id">PRE-03</td><td>Open <code>/supplier/index.php</code> while logged out.</td><td>Redirect to supplier login. Dashboard is not visible.</td><td></td></tr>
+    <tr><td class="id">PRE-04</td><td>Confirm test data exists: at least one active category, one in-stock product, one out-of-stock product, one verified supplier, one coupon, and one banner.</td><td>If any of these are missing, create them in admin before continuing and note what you created.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>1. Critical path (must pass as one chain)</h2>
+<p>Run this once on desktop Chrome and once on a phone-width browser. Use a brand-new customer email the first time.</p>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">CP-01</td><td>Register a new customer. Log out. Log in with the same email and password.</td><td>Account is created. Login succeeds. Name appears in the header. Wrong password is rejected.</td><td></td></tr>
+    <tr><td class="id">CP-02</td><td>Search for a known product name. Open the product. Add quantity 2 to the cart.</td><td>Search finds the product. Product page shows price, images, and stock. Cart count becomes 2 (or the chosen quantity). Line total = price × quantity.</td><td></td></tr>
+    <tr><td class="id">CP-03</td><td>Open the cart. Change quantity to 1. Remove a second item if you added one. Apply a valid coupon, then an invalid coupon.</td><td>Totals update immediately. Valid coupon reduces the total by the configured amount and respects minimum order. Invalid or expired coupon shows an error and does not change the total.</td><td></td></tr>
+    <tr><td class="id">CP-04</td><td>Go to checkout. Leave required address fields empty and try to place the order. Then fill every required field (name, phone, country, district, city, address) and place a Cash on Delivery order.</td><td>Empty required fields are blocked with a clear message. Completed order shows a success page and an order number. Stock for that product decreases by the ordered quantity.</td><td></td></tr>
+    <tr><td class="id">CP-05</td><td>Open My Orders. Open the new order. Download or view the invoice if the button is present. Open Track Order and search by the order number.</td><td>Order is listed with the same total, items, and status as checkout. Tracking finds the same order. Invoice totals match the order (subtotal, discount, delivery, grand total).</td><td></td></tr>
+    <tr><td class="id">CP-06</td><td>In admin, open Orders and find this order. Move status to Processing. As the supplier, open the same order, upload a courier receipt (courier name, waybill number, date), then try to mark Shipped before admin verifies, and again after admin verifies the receipt.</td><td>Order is visible to admin and to the owning supplier only. Status cannot move to Shipped, In Transit, Delivered, or Completed until a courier receipt exists and admin has verified it. After verification, Shipped succeeds. Customer tracking shows the new status.</td><td></td></tr>
+    <tr><td class="id">CP-07</td><td>As the customer, submit a complaint on this order with a reason and a short description. In admin, set the complaint to Under Review and hold the supplier payout. Open supplier Finances and admin Settlements.</td><td>Complaint appears in My Complaints, supplier Complaints, and admin Complaints. While the hold is on, that order is not included in an amount that can be paid out. Removing the hold makes it eligible again.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>2. Storefront — browsing</h2>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">ST-01</td><td>Home page: hero/banners, category shortcuts, product sections, testimonials if enabled, footer links (About, Contact, FAQ, Shipping, Refund, Privacy, Terms).</td><td>Each section renders. Every footer and header link opens the correct page and the page has real content, not a PHP warning.</td><td></td></tr>
+    <tr><td class="id">ST-02</td><td>Use All Categories and each category link in the category bar. Open Shop. Filter by category and subcategory. Sort if a sort control exists.</td><td>Only products in that category/subcategory are shown. Empty categories show an empty state, not an error. Active category is highlighted.</td><td></td></tr>
+    <tr><td class="id">ST-03</td><td>Search: exact name, partial name, a word that matches nothing, and a very long string.</td><td>Matches are relevant. No-match shows an empty result, not a crash. Long input does not break the layout.</td><td></td></tr>
+    <tr><td class="id">ST-04</td><td>Open a product with more than one image, a sale/mega-deal price, and an out-of-stock product.</td><td>Gallery changes image. Sale price and original price are both clear. Out-of-stock cannot be added to the cart. Restock notify is offered when stock is zero (submit a valid email/phone and confirm it is stored).</td><td></td></tr>
+    <tr><td class="id">ST-05</td><td>Product page: quantity below 1, above available stock, and a normal quantity.</td><td>Quantity cannot go below 1. Quantity above stock is blocked or reduced to stock. Add to cart uses the allowed quantity.</td><td></td></tr>
+    <tr><td class="id">ST-06</td><td>Change currency in the header (LKR and at least one other currency). Open a product, the cart, and checkout.</td><td>Prices convert and the chosen currency stays selected across those pages. Checkout charge currency matches what the customer was shown.</td><td></td></tr>
+    <tr><td class="id">ST-07</td><td>Brands page, About, FAQ, Contact. Submit the contact form with missing required fields, then with valid details.</td><td>Pages load. Contact form blocks empty required fields. Valid submission shows success and the message is visible to admin (or email, if that is how contact is configured).</td><td></td></tr>
+    <tr><td class="id">ST-08</td><td>Subscribe to the newsletter with an invalid email, then a valid new email, then the same email again.</td><td>Invalid email is rejected. New email succeeds and appears in Admin → Subscribers. Duplicate is rejected or shown as already subscribed, and is not stored twice.</td><td></td></tr>
+    <tr><td class="id">ST-09</td><td>Open the chat widget. Send a message as a guest and as a logged-in customer.</td><td>Widget opens and sends. The thread appears in Admin → Chat Support with the right visitor. Admin reply is visible to that visitor.</td><td></td></tr>
+    <tr><td class="id">ST-10</td><td>WhatsApp order entry point (button or product/order action).</td><td>Opens WhatsApp with the store number and a message that includes the product or order context. The request is listed under Admin → WhatsApp Orders.</td><td></td></tr>
+    <tr><td class="id">ST-11</td><td>On a phone-width screen: header menu, bottom nav (Home, Categories, Shop, Wishlist, Account), category sheet, product page, cart.</td><td>No horizontal page scroll. Bottom nav items go to the right screens. Category sheet opens, lists categories, and closes. Buttons are tappable and not hidden behind the bottom nav.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>3. Customer account</h2>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">AC-01</td><td>Register with a duplicate email, a weak/mismatched password, and a valid new email.</td><td>Duplicates and invalid passwords are rejected with a clear message. Valid registration logs the user in or sends them to login, as designed, and the customer appears in Admin → Customers.</td><td></td></tr>
+    <tr><td class="id">AC-02</td><td>Log in with wrong password 1 time. Log in with correct password. Log out. Use browser Back.</td><td>Wrong password fails. Correct password opens the account. After logout, account pages and Back do not show private orders or profile data.</td><td></td></tr>
+    <tr><td class="id">AC-03</td><td>Forgot password: unknown email, then a real account email. Open the reset link. Set a new password. Log in with the old password, then the new one.</td><td>Unknown email does not reveal whether the account exists, or shows a safe message. Reset email arrives. Link works once. Old password fails. New password works. Reusing the same link fails.</td><td></td></tr>
+    <tr><td class="id">AC-04</td><td>Phone OTP login, only if SMS is configured. Request a code, enter a wrong code, then the correct code. Request again before the timer allows it.</td><td>Code is 6 digits. Wrong code fails. Correct code logs in. Resend is rate-limited. If SMS is not configured, mark Blocked and say so.</td><td></td></tr>
+    <tr><td class="id">AC-05</td><td>Google sign-in and Facebook sign-in.</td><td>Each returns to the site logged in as that person, without creating a second customer for the same email. If the provider is not configured, mark Blocked.</td><td></td></tr>
+    <tr><td class="id">AC-06</td><td>Profile: update name, phone, and address. Save. Reload.</td><td>New values persist. Email change, if offered, requires confirmation and does not let the user take an email that already exists.</td><td></td></tr>
+    <tr><td class="id">AC-07</td><td>While logged out, add to wishlist. While logged in, add, open wishlist, remove, and add the same product again.</td><td>Logged-out users are asked to log in (or the item is kept and merged after login — confirm one of these and that the item is not lost). Wishlist count in the header matches the list. Duplicate add does not create two rows. Remove updates the count.</td><td></td></tr>
+    <tr><td class="id">AC-08</td><td>Write a product review while logged out, then while logged in. Submit empty text, then a valid star rating and comment. Look at the product page and Admin → Reviews.</td><td>Logged-out review is blocked or requires login. Empty review is blocked. Valid review is saved. It appears on the product only after admin approves it, if moderation is on. Admin can approve and hide it, and the product page follows that decision.</td><td></td></tr>
+    <tr><td class="id">AC-09</td><td>Place an order and check loyalty points on the profile or order, if points are shown.</td><td>Points earned on the order match the rule configured for that order. Points are tied to the logged-in customer, not to a guest.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>4. Cart, checkout, and payment</h2>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">CK-01</td><td>Guest cart: add two different products, refresh, open cart in a new tab.</td><td>Both items remain. Quantities and prices match the product pages.</td><td></td></tr>
+    <tr><td class="id">CK-02</td><td>Log in after building a guest cart that overlaps a product already in the account cart.</td><td>Carts merge without losing items. Overlapping products combine quantities and still cannot exceed stock.</td><td></td></tr>
+    <tr><td class="id">CK-03</td><td>Set a product’s stock to 1 in admin while the cart has quantity 3. Return to cart and try to check out.</td><td>Customer is stopped or the quantity is corrected before payment. The order cannot reserve more than current stock.</td><td></td></tr>
+    <tr><td class="id">CK-04</td><td>Coupon: percentage, fixed amount, below minimum order, expired, usage limit already reached, and a deactivated coupon.</td><td>Percentage and fixed discounts calculate correctly and never make the total negative. The other four are rejected.</td><td></td></tr>
+    <tr><td class="id">CK-05</td><td>Delivery fee and district/city selection. Switch district if fees differ.</td><td>Delivery fee matches the rule for that location. Grand total = subtotal − discount + delivery. The success page and admin order show the same numbers.</td><td></td></tr>
+    <tr><td class="id">CK-06</td><td>Cash on Delivery, with the method enabled in Admin → Payment Methods.</td><td>Order is created with payment method COD and payment status pending (or the status your settings assign to COD). No card page is shown.</td><td></td></tr>
+    <tr><td class="id">CK-07</td><td>Card payment for each enabled gateway: DirectPay, PayHere, Payzy, PayKoko. Run one successful payment and one cancelled or failed payment per enabled gateway. Use the gateway’s sandbox if production keys are not for testing.</td><td>Customer is sent to the correct gateway and returns to the site. Success marks the order paid and shows the success page once (refresh does not create a second order). Failure or cancel does not mark the order paid and does not reduce stock for an unpaid card order. Disabled gateways are not offered at checkout.</td><td></td></tr>
+    <tr><td class="id">CK-08</td><td>Disable every payment method in admin and open checkout. Then re-enable COD only.</td><td>Checkout does not allow an order with no method. After re-enabling, only COD is offered.</td><td></td></tr>
+    <tr><td class="id">CK-09</td><td>Mega deal: set a product as a mega deal with a deal price and an end time. View it on the home page and product page before and after the end time.</td><td>Deal price shows before the end. After the end, the normal price returns and the deal badge is gone. Cart uses the price that was valid when the item was added, or updates to the current price — record which one happens and confirm admin and the customer see the same price on the order.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>5. Orders, tracking, invoices, complaints</h2>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">OR-01</td><td>Customer opens My Orders. Confirm another customer’s order number is not in the list. Try to open another customer’s order by changing the id in the URL.</td><td>Only that customer’s orders are visible. A tampered URL does not show someone else’s name, address, or items.</td><td></td></tr>
+    <tr><td class="id">OR-02</td><td>Track Order: valid order number, wrong number, and a blank search.</td><td>Valid order shows status and items without exposing data that should stay private beyond what the tracking page is designed to show. Wrong and blank searches do not error.</td><td></td></tr>
+    <tr><td class="id">OR-03</td><td>Admin order detail: change status through Pending → Processing, and try Shipped with no receipt. Upload and verify a receipt, then set Shipped → In Transit → Delivered → Completed. Also set one test order to Cancelled and one to Refunded.</td><td>Each legal change is saved and shown to the customer. Shipped and later shipping statuses are blocked until a verified courier receipt exists. Cancelled and Refunded orders are not treated as payable to the supplier. Customer receives the email or SMS your settings say should send for that status (if notifications are on).</td><td></td></tr>
+    <tr><td class="id">OR-04</td><td>Print the admin shipping label, the supplier packing slip, and the supplier shipping label for the same order.</td><td>Each PDF or print view opens and shows the correct order number, items, quantities, and ship-to address. No missing characters or blank pages.</td><td></td></tr>
+    <tr><td class="id">OR-05</td><td>Generate the customer invoice and compare it with Admin → Invoice Template (logo, company details, columns).</td><td>Invoice matches the template and the order math. Changing the template changes the next invoice.</td><td></td></tr>
+    <tr><td class="id">OR-06</td><td>Customer complaint: submit with each reason the form offers, once with photos and once without. View it in My Complaints.</td><td>Each submission is stored with the right order, reason, and photos. Customer sees only their complaints.</td><td></td></tr>
+    <tr><td class="id">OR-07</td><td>Supplier replies on the complaint. Admin changes status and toggles Hold supplier payout on and off.</td><td>Reply is visible to admin. Status changes stick. Hold blocks payout for that order in Settlements and supplier Earnings. Turning the hold off releases it. Supplier cannot see another supplier’s complaints.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>6. Wholesale RFQ</h2>
+<p>Admin → Site Settings must have Wholesale RFQ turned on. If it is off, confirm the storefront link is hidden, then turn it on and run these cases.</p>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">RQ-01</td><td>Open the RFQ page logged out. Submit with required fields empty, then with a full request: name, company, email, phone, country, product, quantity, unit, target price, currency, destination port, packaging, and specifications. Assign or select a supplier if the form allows it.</td><td>Empty required fields are blocked. A complete request is saved. It appears in Admin → Wholesale RFQs and in that supplier’s Wholesale RFQ inbox. Other suppliers do not see it.</td><td></td></tr>
+    <tr><td class="id">RQ-02</td><td>Supplier updates the RFQ (quote or status, using the actions on the page). Admin updates status.</td><td>Both sides see the new status. The buyer receives the notification email if mail is configured.</td><td></td></tr>
+    <tr><td class="id">RQ-03</td><td>Turn Wholesale RFQ off in Site Settings (this asks for the feature password). Reload the public RFQ URL and the admin menu.</td><td>Public page is unavailable or hidden. Admin menu hides Wholesale RFQs. Turning it back on restores both. Wrong feature password does not change the switch.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>7. Supplier registration and portal</h2>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">SU-01</td><td>Become a Supplier / supplier register: submit incomplete, then a complete application with the required business documents.</td><td>Incomplete submit is blocked. Complete application is stored as pending. It is visible in Admin → Suppliers. The applicant cannot use the full portal as a verified supplier until admin verifies them.</td><td></td></tr>
+    <tr><td class="id">SU-02</td><td>Admin: approve/verify one supplier, reject one, and suspend one.</td><td>Verified supplier can log in and see the dashboard. Rejected and suspended suppliers cannot sell or see other suppliers’ data. Status text matches the action.</td><td></td></tr>
+    <tr><td class="id">SU-03</td><td>Supplier login, wrong password, forgot password, reset password, logout.</td><td>Same security expectations as the customer account: wrong password fails, reset link works once, logout blocks Back-button access.</td><td></td></tr>
+    <tr><td class="id">SU-04</td><td>Add a product with name, price, stock, category, images, HS code, and Made in Sri Lanka. Omit the required fields once.</td><td>Missing required fields are blocked. A complete product is saved as pending approval and does not appear on the public shop. It appears in Admin → Product Approvals.</td><td></td></tr>
+    <tr><td class="id">SU-05</td><td>Admin approves the product, then rejects a second product with a reason. Supplier edits an approved product.</td><td>Approved product is visible on the shop with the right price and supplier. Rejected product stays hidden and the supplier can see the reason. Further edits follow the approval rule (they stay live or return to pending — record which, and confirm the shop never shows a rejected product).</td><td></td></tr>
+    <tr><td class="id">SU-06</td><td>Supplier orders list, order detail, courier receipt upload (file that is not a pdf/image, then a valid file), print label, print packing slip.</td><td>Only this supplier’s orders are listed. Invalid file is rejected. Valid receipt is stored and appears in Admin → Courier Receipts for verification. Prints match the order.</td><td></td></tr>
+    <tr><td class="id">SU-07</td><td>Earnings &amp; Payouts. Use a known gross amount and compare the breakdown.</td><td>Net payable = gross sales − 1% commission − 2.5% payment fee − adjustments. Example: gross 10,000.00, adjustment 50.00 → commission 100.00, fee 250.00, net 9,600.00. Orders on payout hold are excluded. Figures match Admin → Settlements for the same supplier and period.</td><td></td></tr>
+    <tr><td class="id">SU-08</td><td>Admin creates a settlement/payout for the supplier. Supplier opens Earnings and Reports.</td><td>Payout is recorded once. Supplier statement shows the same payout id, amount, and date. A second payout cannot include the same orders again.</td><td></td></tr>
+    <tr><td class="id">SU-09</td><td>Supplier reports: pick a date range that includes the test order and a range that includes nothing.</td><td>Numbers match orders in that range. Empty range shows zeros, not an error.</td><td></td></tr>
+    <tr><td class="id">SU-10</td><td>Business profile and bank details: save, reload, and try an empty required bank field.</td><td>Valid details persist. Empty required fields are blocked. Bank details are not visible on the public site.</td><td></td></tr>
+    <tr><td class="id">SU-11</td><td>Turn off Become a Supplier, then Supplier Portal, in Site Settings. Check the public links and a direct URL to the supplier dashboard.</td><td>Public “Become a Supplier” is hidden when that switch is off. Portal login and dashboard are blocked when the portal switch is off. Turning them on restores access. Feature password is required for the change.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>8. Admin — catalog, orders, customers</h2>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">AD-01</td><td>Admin login, wrong password, logout. If 2FA is enabled for that admin, complete verify-2fa with a wrong code and then the right code.</td><td>Wrong password never opens the dashboard. 2FA wrong code stays on the verify screen. Right code opens the dashboard. Logout ends the session.</td><td></td></tr>
+    <tr><td class="id">AD-02</td><td>Dashboard loads. Click each summary number that is a link.</td><td>Counts match the lists they link to (orders, products, or the metric labelled on the card). No widget shows a PHP error.</td><td></td></tr>
+    <tr><td class="id">AD-03</td><td>Categories: add, edit, deactivate, and delete or block delete if products still use it. Repeat for subcategories, including picking the parent category.</td><td>New category appears in admin and, when active, on the storefront. Inactive category is hidden on the store. A category that still has products cannot be deleted in a way that orphans those products, or the products are handled as the screen describes. Subcategory always belongs to the selected parent.</td><td></td></tr>
+    <tr><td class="id">AD-04</td><td>Products: add with images, edit price and stock, deactivate, search, and delete a product that has never been ordered. Try to delete a product that is on an existing order.</td><td>Shop reflects price, stock, and active/inactive immediately after refresh. Search finds the product. A product on an order is not hard-deleted in a way that breaks that order. Image upload rejects a non-image file.</td><td></td></tr>
+    <tr><td class="id">AD-05</td><td>Orders list: search, filter by status, open detail. WhatsApp orders list: open a row and update its status if the screen allows it.</td><td>Filters return only matching rows. Detail matches the customer order. WhatsApp list loads and status updates persist.</td><td></td></tr>
+    <tr><td class="id">AD-06</td><td>Customers: search, open a customer, confirm their orders. Do not expose the password.</td><td>Search works. Order history matches My Orders for that customer. Password is never shown in clear text.</td><td></td></tr>
+    <tr><td class="id">AD-07</td><td>Reports: this month and a custom range. Compare one total to the orders list for the same dates.</td><td>Report total equals the sum of the matching orders. Export or print, if present, contains the same numbers.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>9. Admin — marketing, content, settings, access</h2>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">MK-01</td><td>Coupons: create percentage and fixed, set dates, minimum order, and usage limit. Edit and deactivate.</td><td>Checkout behaviour matches section 4. Deactivated coupon stops working immediately. Usage count increases when an order uses it.</td><td></td></tr>
+    <tr><td class="id">MK-02</td><td>Mega deals: create, edit, remove.</td><td>Storefront matches the saved deal. Removed deal disappears from the home page.</td><td></td></tr>
+    <tr><td class="id">MK-03</td><td>Banners: add with image and link, reorder or toggle active, delete.</td><td>Active banners show on the home page and the link opens the right URL. Inactive banners do not. Broken or missing image is not shown as a huge empty gap without a fallback.</td><td></td></tr>
+    <tr><td class="id">MK-04</td><td>Testimonials: add, hide, delete. Reviews: approve and reject.</td><td>Only active testimonials show on the site. Review visibility matches the moderation action.</td><td></td></tr>
+    <tr><td class="id">MK-05</td><td>Subscribers list matches newsletter signups. SMS campaign: send a test to one number if SMS is configured. Open the SMS log.</td><td>List is accurate and export, if present, matches the screen. Test SMS arrives, or the log shows the failure reason. If SMS is not configured, mark Blocked.</td><td></td></tr>
+    <tr><td class="id">MK-06</td><td>Site settings: change hotline, address, and a feature switch. Reload the storefront header and footer.</td><td>Public site shows the new phone and address. Feature switches behave as in RQ-03 and SU-11. Unrelated settings stay as they were.</td><td></td></tr>
+    <tr><td class="id">MK-07</td><td>Payment methods: save each gateway with sandbox keys, turn one off, place a checkout. Ordering process page: change a step label and confirm the storefront ordering section if it is shown.</td><td>Only enabled methods appear. Saved keys persist after reload (secret fields may be masked, but the gateway still works). Ordering-process text changes on the public page.</td><td></td></tr>
+    <tr><td class="id">MK-08</td><td>Manage admins: create a limited admin (for example orders only). Log in as that admin. Visit products, settings, settlements, and suppliers by URL as well as by the menu.</td><td>Menu hides disallowed items. Direct URLs to disallowed pages are refused. The limited admin can still do the jobs they were given. They cannot create a super admin or change their own permissions to gain access.</td><td></td></tr>
+    <tr><td class="id">MK-09</td><td>Admin profile and dark theme toggle, if shown. Refresh.</td><td>Profile changes save. Theme choice remains after refresh and does not change the public storefront.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>10. Mail, security, and regression</h2>
+<table class="cases">
+  <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th class="res">Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">SEC-01</td><td>Trigger one customer email (registration or order) and one supplier email (new order or RFQ). Check the inbox and spam.</td><td>Mail arrives, links use the correct site URL, and the order details match. If mail is not configured on this environment, mark Blocked.</td><td></td></tr>
+    <tr><td class="id">SEC-02</td><td>In any text field a customer can fill (review, contact, address, chat), enter <code>&lt;script&gt;alert(1)&lt;/script&gt;</code> and save. Reload the page that displays it.</td><td>The text is stored as text. No alert pops up. The page layout stays intact.</td><td></td></tr>
+    <tr><td class="id">SEC-03</td><td>While logged in as a customer, open <code>/admin/index.php</code> and <code>/supplier/index.php</code>. While logged in as a supplier, open admin and another supplier’s order URL.</td><td>Each role stays in its own area. No cross-access to admin tools or another supplier’s orders, products, or bank details.</td><td></td></tr>
+    <tr><td class="id">SEC-04</td><td>Upload a .php file disguised as a product image and as a courier receipt.</td><td>Upload is rejected. The file is not stored where it can be executed.</td><td></td></tr>
+    <tr><td class="id">SEC-05</td><td>Place two orders quickly with the last unit of stock in two browsers.</td><td>Only one order succeeds for that last unit. The other shows out of stock. Stock does not go negative.</td><td></td></tr>
+  </tbody>
+</table>
+
+<h2>11. Defect log</h2>
+<p>Add a row for every Fail. Re-test after the fix and record the new result. A fixed defect is accepted only when the original case ID is Pass on a fresh run, not only when the developer says it is fixed.</p>
+<table class="cases">
+  <thead><tr><th>Defect ID</th><th>Case ID</th><th>What happened</th><th>Severity</th><th>Retest result</th></tr></thead>
+  <tbody>
+    <tr><td></td><td></td><td></td><td>Blocker / Major / Minor</td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td></td><td></td><td></td><td></td><td></td></tr>
+  </tbody>
+</table>
+<p class="small">Severity: <strong>Blocker</strong> — cannot order, pay, log in, or it exposes another user’s data. <strong>Major</strong> — a feature works incorrectly but a workaround exists. <strong>Minor</strong> — wording, spacing, or a non-critical display issue. Blockers and majors must be fixed before sign-off. Minors may be waived only if they are listed below.</p>
+
+<h2>12. Counts and sign-off</h2>
+<p>Fill this in after every case has a result. There are 4 pre-checks, 7 critical-path cases, 11 storefront, 9 account, 9 checkout, 7 orders, 3 RFQ, 11 supplier, 7 admin catalog, 9 marketing/settings, and 5 security cases: <strong>82 cases</strong>.</p>
+<table class="meta">
+  <tr><th>Pass</th><td></td></tr>
+  <tr><th>Fail</th><td></td></tr>
+  <tr><th>Blocked</th><td></td></tr>
+  <tr><th>Waived (list case IDs and reason)</th><td></td></tr>
+  <tr><th>Accepted for release?</th><td>Yes only if Fail = 0 and every Blocked case is waived here.</td></tr>
+</table>
+
+<table class="meta sign">
+  <tr><th>QA tester</th><td>Name: ____________________ &nbsp; Signature: ____________________ &nbsp; Date: __________</td></tr>
+  <tr><th>Project owner</th><td>Name: ____________________ &nbsp; Signature: ____________________ &nbsp; Date: __________</td></tr>
+  <tr><th>Notes</th><td></td></tr>
+</table>
+
+<p class="small">Scope of this checklist: the Cinnamon Lanka storefront, supplier portal, and admin panel as implemented in this project, including catalog, cart, checkout, coupons, mega deals, payments (COD, DirectPay, PayHere, Payzy, PayKoko), orders, courier receipts, invoices and labels, complaints and payout holds, settlements (1% commission and 2.5% payment fee), RFQ, supplier onboarding and product approval, reviews, chat, newsletter, SMS, WhatsApp orders, banners, testimonials, site settings, and admin permissions. Payment, SMS, and social-login cases depend on those services being configured in the environment under test.</p>
+
+</div>
+</body>
+</html>

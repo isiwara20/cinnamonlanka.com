@@ -38,6 +38,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $controller->generateSettlement();
     } elseif ($action === 'mark_paid') {
         $controller->markAsPaid();
+    } elseif ($action === 'record_payment') {
+        $controller->recordManualPayment();
+    } elseif ($action === 'update_payment') {
+        $controller->updatePayment();
     } elseif ($action === 'add_adjustment') {
         $controller->addAdjustment();
     }
@@ -45,6 +49,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $suppliers = $supplierDAL->getAll('verified');
 $allSettlements = $settlementDAL->getAll();
+
+$commRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultCommissionRate());
+$feeRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultPaymentProcessingFeeRate());
+$fixedFeeVal = $settlementDAL->getDefaultPaymentProcessingFixedFee();
+$fixedFeeSuffix = $fixedFeeVal > 0 ? ' + LKR ' . number_format($fixedFeeVal, 2) : '';
 
 // Get summary for selected supplier or first supplier
 $selectedSupplierId = isset($_GET['supplier_id']) ? (int)$_GET['supplier_id'] : ($suppliers[0]['id'] ?? 1);
@@ -94,11 +103,19 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
                 <div class="page-header-flex" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
                     <div>
                         <h2 style="font-size:22px; font-weight:700; color:#1E1510; margin:0;">Supplier Settlements & Export Payouts</h2>
-                        <p style="font-size:13px; color:#64748b; margin-top:2px;">Audited 1% commission deduction and direct bank disbursement reconciliation</p>
+                        <p style="font-size:13px; color:#64748b; margin-top:2px;">Audited <?php echo $commRateLabel; ?>% commission &amp; <?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?> payment processing reconciliation</p>
                     </div>
-                    <button onclick="document.getElementById('adjustmentModal').style.display='flex'" style="background:#64748b; color:#fff; border:none; padding:10px 16px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;">
-                        <i class="fas fa-sliders-h"></i> Add Adjustment (Credit/Debit)
-                    </button>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <a href="<?php echo BASE_URL; ?>admin/payment-methods.php" style="background:#fff; color:#1E1510; border:1px solid #cbd5e1; padding:10px 14px; border-radius:8px; font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-percentage" style="color:#B37812;"></i> Edit Fee Rates
+                        </a>
+                        <button onclick="document.getElementById('recordPaymentModal').style.display='flex'" style="background:#059669; color:#fff; border:none; padding:10px 16px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;">
+                            <i class="fas fa-money-check-alt"></i> Record Supplier Payment
+                        </button>
+                        <button onclick="document.getElementById('adjustmentModal').style.display='flex'" style="background:#64748b; color:#fff; border:none; padding:10px 16px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;">
+                            <i class="fas fa-sliders-h"></i> Add Adjustment (Credit/Debit)
+                        </button>
+                    </div>
                 </div>
 
                 <!-- FORMULA BANNER -->
@@ -106,7 +123,7 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
                     <div>
                         <span style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#D6C8B4; font-weight:600;">SRS 9.3 Financial Algorithm</span>
                         <div style="font-size:15px; font-weight:700; color:#fff; font-family:monospace; margin-top:4px;">
-                            Supplier Net = Delivered Orders Gross − 1% Marketplace Fee − 2.5% Payment Fee − Adjustments
+                            Supplier Net = Delivered Orders Gross − <?php echo $commRateLabel; ?>% Marketplace Fee − <?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?> Payment Fee − Adjustments
                         </div>
                     </div>
                     <form method="GET" action="settlements.php" class="formula-select-form" style="display:flex; gap:8px;">
@@ -131,15 +148,15 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
                     </div>
 
                     <div style="background:#fff; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.06);">
-                        <p style="font-size:12px; color:#64748b; text-transform:uppercase; font-weight:600;">Marketplace Fee (1%)</p>
+                        <p style="font-size:12px; color:#64748b; text-transform:uppercase; font-weight:600;">Marketplace Fee (<?php echo $commRateLabel; ?>%)</p>
                         <h3 style="font-size:22px; font-weight:700; color:var(--admin-btn-color, #B37812); margin-top:4px;">
                             -LKR <?php echo number_format($unsettled['marketplace_commission'] ?? 0, 2); ?>
                         </h3>
-                        <span style="font-size:11.5px; color:#64748b;">Lowest rate guarantee</span>
+                        <span style="font-size:11.5px; color:#64748b;">Configurable in Admin Settings</span>
                     </div>
 
                     <div style="background:#fff; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,0.06);">
-                        <p style="font-size:12px; color:#64748b; text-transform:uppercase; font-weight:600;">Payment Gateway (2.5%)</p>
+                        <p style="font-size:12px; color:#64748b; text-transform:uppercase; font-weight:600;">Payment Processing (<?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?>)</p>
                         <h3 style="font-size:22px; font-weight:700; color:#64748b; margin-top:4px;">
                             -LKR <?php echo number_format($unsettled['payment_processing_fees'] ?? 0, 2); ?>
                         </h3>
@@ -225,19 +242,20 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
                                                     <?php echo strtoupper($statusVal); ?>
                                                 </span>
                                             </td>
-                                            <td style="padding:14px 18px; text-align:right;">
+                                            <td style="padding:14px 18px; text-align:right; white-space:nowrap;">
                                                 <?php if ($statusVal !== 'paid'): ?>
                                                     <button onclick="openMarkPaidModal(<?php echo htmlspecialchars(json_encode($st)); ?>)" style="background:#059669; color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:12px; cursor:pointer; font-weight:600;">
                                                         <i class="fas fa-check"></i> Mark as Paid
                                                     </button>
                                                 <?php else: ?>
                                                     <?php if (!empty($st['payment_receipt_path'])): ?>
-                                                        <a href="<?php echo BASE_URL . $st['payment_receipt_path']; ?>" target="_blank" style="color:var(--admin-btn-color, #B37812); font-size:12.5px; text-decoration:none; font-weight:600;">
-                                                            <i class="fas fa-file-pdf"></i> Bank Slip
+                                                        <a href="<?php echo BASE_URL . $st['payment_receipt_path']; ?>" target="_blank" style="color:var(--admin-btn-color, #B37812); font-size:12px; text-decoration:none; font-weight:600; margin-right:8px;">
+                                                            <i class="fas fa-file-pdf"></i> Slip
                                                         </a>
-                                                    <?php else: ?>
-                                                        <span style="color:#16a34a; font-size:12px; font-weight:600;">✓ Disbursed</span>
                                                     <?php endif; ?>
+                                                    <button onclick="openEditPaymentModal(<?php echo htmlspecialchars(json_encode($st)); ?>)" style="background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:5px 10px; border-radius:6px; font-size:11.5px; cursor:pointer; font-weight:600;">
+                                                        <i class="fas fa-edit"></i> Update
+                                                    </button>
                                                 <?php endif; ?>
                                             </td>
                                         </tr>
@@ -341,6 +359,99 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
         </div>
     </div>
 
+    <!-- RECORD DIRECT SUPPLIER PAYMENT MODAL -->
+    <div id="recordPaymentModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+        <div style="background:#fff; border-radius:12px; max-width:520px; width:100%; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.2); max-height:90vh; overflow-y:auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
+                <h3 style="font-size:17px; font-weight:700; color:#1E1510; margin:0;"><i class="fas fa-money-check-alt" style="color:#059669; margin-right:6px;"></i> Record Supplier Payment by Cinnamon Lanka</h3>
+                <button onclick="document.getElementById('recordPaymentModal').style.display='none'" style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">&times;</button>
+            </div>
+            <form method="POST" action="settlements.php" enctype="multipart/form-data">
+                <input type="hidden" name="action" value="record_payment">
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Supplier <span style="color:#ef4444;">*</span></label>
+                    <select name="supplier_id" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+                        <?php foreach ($suppliers as $s): ?>
+                            <option value="<?php echo $s['id']; ?>" <?php echo $selectedSupplierId == $s['id'] ? 'selected' : ''; ?>><?php echo htmlspecialchars($s['business_name'] ?: $s['full_name']); ?> (<?php echo htmlspecialchars($s['supplier_code']); ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+                    <div>
+                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Amount Paid (LKR) <span style="color:#ef4444;">*</span></label>
+                        <input type="number" step="0.01" min="1" name="amount" required placeholder="e.g. 25000.00" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Payment Date</label>
+                        <input type="date" name="paid_date" value="<?php echo date('Y-m-d'); ?>" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                    </div>
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Bank Transaction / EFT Reference <span style="color:#ef4444;">*</span></label>
+                    <input type="text" name="payment_reference" required placeholder="e.g. COM-CEFTS-2026-88123" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Payment Method</label>
+                    <select name="payment_method" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+                        <option value="bank_transfer">Sri Lankan Bank Transfer (SLIPS / CEFTS)</option>
+                        <option value="wire_transfer">International Wire / SWIFT</option>
+                        <option value="cheque">Company Cheque</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Payment Notes (Optional)</label>
+                    <input type="text" name="notes" placeholder="e.g. Payout for November spice dispatch batch" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                </div>
+                <div style="margin-bottom:20px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Bank Transfer Receipt Slip (PDF/JPG/PNG)</label>
+                    <input type="file" name="payment_receipt" accept=".pdf,.jpg,.jpeg,.png" style="width:100%; padding:10px; border:1px dashed #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button type="button" onclick="document.getElementById('recordPaymentModal').style.display='none'" style="padding:10px 16px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; cursor:pointer;">Cancel</button>
+                    <button type="submit" style="background:#059669; color:#fff; border:none; padding:10px 20px; border-radius:6px; font-weight:600; cursor:pointer;">Save Supplier Payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- EDIT SUPPLIER PAYMENT MODAL -->
+    <div id="editPaymentModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+        <div style="background:#fff; border-radius:12px; max-width:480px; width:100%; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.2);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
+                <h3 style="font-size:17px; font-weight:700; color:#1E1510; margin:0;" id="editPaymentTitle">Update Supplier Payment</h3>
+                <button onclick="document.getElementById('editPaymentModal').style.display='none'" style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">&times;</button>
+            </div>
+            <form method="POST" action="settlements.php" enctype="multipart/form-data">
+                <input type="hidden" name="action" value="update_payment">
+                <input type="hidden" name="settlement_id" id="editPaymentSettlementId">
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Bank Transaction / EFT Reference <span style="color:#ef4444;">*</span></label>
+                    <input type="text" name="payment_reference" id="editPaymentRefInput" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Payment Method</label>
+                    <select name="payment_method" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+                        <option value="bank_transfer">Sri Lankan Bank Transfer (SLIPS / CEFTS)</option>
+                        <option value="wire_transfer">International Wire / SWIFT</option>
+                        <option value="cheque">Company Cheque</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Payment Notes</label>
+                    <input type="text" name="notes" id="editPaymentNotesInput" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                </div>
+                <div style="margin-bottom:20px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Replace Bank Transfer Receipt Slip (Optional)</label>
+                    <input type="file" name="payment_receipt" accept=".pdf,.jpg,.jpeg,.png" style="width:100%; padding:10px; border:1px dashed #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button type="button" onclick="document.getElementById('editPaymentModal').style.display='none'" style="padding:10px 16px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; cursor:pointer;">Cancel</button>
+                    <button type="submit" style="background:#2563eb; color:#fff; border:none; padding:10px 20px; border-radius:6px; font-weight:600; cursor:pointer;">Update Payment Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
     <script>
@@ -371,6 +482,14 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
         document.getElementById('paidSettlementId').value = settle.id;
         document.getElementById('markPaidTitle').innerText = 'Disburse Settlement #SETTLE-' + String(settle.id).padStart(5, '0') + ' (LKR ' + Number(settle.net_payable).toLocaleString() + ')';
         document.getElementById('markPaidModal').style.display = 'flex';
+    }
+
+    function openEditPaymentModal(settle) {
+        document.getElementById('editPaymentSettlementId').value = settle.id;
+        document.getElementById('editPaymentTitle').innerText = 'Update Payment #SETTLE-' + String(settle.id).padStart(5, '0');
+        document.getElementById('editPaymentRefInput').value = settle.payment_reference || '';
+        document.getElementById('editPaymentNotesInput').value = settle.notes || '';
+        document.getElementById('editPaymentModal').style.display = 'flex';
     }
     </script>
 </body>

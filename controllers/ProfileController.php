@@ -6,6 +6,7 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../dal/UserDAL.php';
 require_once __DIR__ . '/../dal/AddressDAL.php';
+require_once __DIR__ . '/../helpers/phone.php';
 require_once __DIR__ . '/../config/database.php';
 
 if (!isset($_SESSION['logged_in']) || !$_SESSION['logged_in']) {
@@ -59,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 function updateProfile() {
     $userId = $_SESSION['user_id'];
     $name = trim($_POST['full_name'] ?? '');
-    $phone = trim($_POST['phone'] ?? '');
+    $phone = ezymart_combine_phone($_POST['phone_country_code'] ?? '+94', $_POST['phone'] ?? '');
     $dob = trim($_POST['dob'] ?? '');
     $address = trim($_POST['address'] ?? '');
     $city = trim($_POST['city'] ?? '');
@@ -225,7 +226,7 @@ function addAddress() {
     $data = [
         'label' => trim($_POST['label'] ?? 'Home'),
         'full_name' => trim($_POST['addr_name'] ?? ''),
-        'phone' => trim($_POST['addr_phone'] ?? ''),
+        'phone' => ezymart_combine_phone($_POST['addr_phone_country_code'] ?? '+94', $_POST['addr_phone'] ?? ''),
         'address' => trim($_POST['addr_address'] ?? ''),
         'city' => trim($_POST['addr_city'] ?? ''),
         'district' => trim($_POST['addr_district'] ?? ''),
@@ -263,7 +264,7 @@ function updateAddress() {
     $data = [
         'label' => trim($_POST['label'] ?? 'Home'),
         'full_name' => trim($_POST['addr_name'] ?? ''),
-        'phone' => trim($_POST['addr_phone'] ?? ''),
+        'phone' => ezymart_combine_phone($_POST['addr_phone_country_code'] ?? '+94', $_POST['addr_phone'] ?? ''),
         'address' => trim($_POST['addr_address'] ?? ''),
         'city' => trim($_POST['addr_city'] ?? ''),
         'district' => trim($_POST['addr_district'] ?? ''),

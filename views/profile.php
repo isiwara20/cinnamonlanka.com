@@ -12,6 +12,7 @@ require_once __DIR__ . '/partials/header.php';
 require_once __DIR__ . '/../dal/OrderDAL.php';
 require_once __DIR__ . '/../dal/WishlistDAL.php';
 require_once __DIR__ . '/../dal/PointsDAL.php';
+require_once __DIR__ . '/../helpers/phone.php';
 require_once __DIR__ . '/../config/database.php';
 
 $userId = $_SESSION['user_id'];
@@ -205,7 +206,13 @@ $activeSection = $_GET['section'] ?? 'profile';
                                     <div class="form-row">
                                         <div class="form-group">
                                             <label for="phone">Phone Number</label>
-                                            <input type="text" id="phone" name="phone" value="<?php echo htmlspecialchars($user['phone'] ?? ''); ?>" placeholder="+94 71 234 5678" disabled class="profile-input-readonly">
+                                            <?php $profilePhoneParts = ezymart_split_phone($user['phone'] ?? '', '+94'); ?>
+                                            <div style="display:flex; gap:8px; align-items:stretch;">
+                                                <select id="profile_phone_country_code" name="phone_country_code" disabled class="profile-input-readonly" style="max-width:155px; padding:10px 8px; border:1.5px solid #e2e8f0; border-radius:8px; font-size:13px; background:#fff;">
+                                                    <?php echo ezymart_render_country_code_options($profilePhoneParts['code']); ?>
+                                                </select>
+                                                <input type="tel" id="phone" name="phone" value="<?php echo htmlspecialchars($profilePhoneParts['number']); ?>" placeholder="71 234 5678" disabled class="profile-input-readonly" style="flex:1; min-width:0;">
+                                            </div>
                                         </div>
                                         <div class="form-group">
                                             <label for="dob">Date of Birth</label>
@@ -372,7 +379,13 @@ $activeSection = $_GET['section'] ?? 'profile';
                                 <div class="form-row">
                                     <div class="form-group">
                                         <label for="addr_phone">Phone Number</label>
-                                        <input type="text" id="addr_phone" name="addr_phone" placeholder="+94 71 234 5678" value="<?php echo htmlspecialchars($user['phone'] ?? ''); ?>">
+                                        <?php $addrPhoneParts = ezymart_split_phone($user['phone'] ?? '', '+94'); ?>
+                                        <div style="display:flex; gap:8px; align-items:stretch;">
+                                            <select id="addr_phone_country_code" name="addr_phone_country_code" style="max-width:155px; padding:10px 8px; border:1.5px solid #e2e8f0; border-radius:8px; font-size:13px; background:#fff;">
+                                                <?php echo ezymart_render_country_code_options($addrPhoneParts['code']); ?>
+                                            </select>
+                                            <input type="tel" id="addr_phone" name="addr_phone" placeholder="71 234 5678" value="<?php echo htmlspecialchars($addrPhoneParts['number']); ?>" style="flex:1; min-width:0;">
+                                        </div>
                                     </div>
                                     <div class="form-group">
                                         <label>&nbsp;</label>
@@ -617,7 +630,7 @@ $activeSection = $_GET['section'] ?? 'profile';
 // ---- Profile Edit Toggle ----
 function enableProfileEdit() {
     var form = document.getElementById('profileForm');
-    var inputs = form.querySelectorAll('input.profile-input-readonly');
+    var inputs = form.querySelectorAll('input.profile-input-readonly, select.profile-input-readonly');
     inputs.forEach(function(input) {
         if (input.id !== 'email') {
             input.disabled = false;
@@ -637,7 +650,7 @@ function enableProfileEdit() {
 function cancelProfileEdit() {
     var form = document.getElementById('profileForm');
     form.reset();
-    var inputs = form.querySelectorAll('input[name]');
+    var inputs = form.querySelectorAll('input[name], select[name]');
     inputs.forEach(function(input) {
         if (input.type !== 'hidden' && input.id !== 'email') {
             input.disabled = true;
@@ -679,6 +692,21 @@ function toggleAddressForm() {
     }
 }
 
+function splitPhoneForUi(raw) {
+    raw = (raw || '').trim();
+    var sel = document.getElementById('addr_phone_country_code');
+    if (raw.startsWith('+') && sel) {
+        var compact = raw.replace(/\s+/g, '');
+        var codes = Array.from(sel.options).map(function(o) { return o.value; }).sort(function(a, b) { return b.length - a.length; });
+        for (var i = 0; i < codes.length; i++) {
+            if (compact.startsWith(codes[i])) {
+                return { code: codes[i], number: compact.slice(codes[i].length) };
+            }
+        }
+    }
+    return { code: '+94', number: raw };
+}
+
 function resetAddressForm() {
     var form = document.getElementById('addressForm');
     form.reset();
@@ -687,7 +715,9 @@ function resetAddressForm() {
     document.getElementById('addressFormTitle').textContent = 'Add New Address';
     document.getElementById('addressSubmitBtn').textContent = 'Save Address';
     document.getElementById('addr_name').value = '<?php echo htmlspecialchars($user['name'] ?? '', ENT_QUOTES); ?>';
-    document.getElementById('addr_phone').value = '<?php echo htmlspecialchars($user['phone'] ?? '', ENT_QUOTES); ?>';
+    var parsedDefault = splitPhoneForUi('<?php echo htmlspecialchars($user['phone'] ?? '', ENT_QUOTES); ?>');
+    if (document.getElementById('addr_phone_country_code')) document.getElementById('addr_phone_country_code').value = parsedDefault.code;
+    document.getElementById('addr_phone').value = parsedDefault.number;
 }
 
 function editAddress(addr) {
@@ -699,7 +729,9 @@ function editAddress(addr) {
     document.getElementById('addressSubmitBtn').textContent = 'Update Address';
     document.getElementById('addr_label').value = addr.label || 'Home';
     document.getElementById('addr_name').value = addr.full_name || '';
-    document.getElementById('addr_phone').value = addr.phone || '';
+    var parsedAddr = splitPhoneForUi(addr.phone || '');
+    if (document.getElementById('addr_phone_country_code')) document.getElementById('addr_phone_country_code').value = parsedAddr.code;
+    document.getElementById('addr_phone').value = parsedAddr.number;
     document.getElementById('addr_address').value = addr.address || '';
     document.getElementById('addr_city').value = addr.city || '';
     document.getElementById('addr_district').value = addr.district || '';

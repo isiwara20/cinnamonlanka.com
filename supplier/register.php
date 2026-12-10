@@ -48,7 +48,22 @@ $pageTitle = 'Supplier Onboarding Application - Cinnamon Lanka';
 require_once __DIR__ . '/../views/partials/header.php';
 
 require_once __DIR__ . '/../helpers/sri_lanka_locations.php';
+require_once __DIR__ . '/../helpers/recaptcha.php';
+require_once __DIR__ . '/../dal/SettlementDAL.php';
 $slDistrictsByProvince = ezymart_sl_districts_by_province();
+$supplierRecaptchaCfg = ezymart_recaptcha_config();
+$commRateLabel = '1';
+$feeRateLabel = '2.5';
+$fixedFeeSuffix = '';
+try {
+    $regSettlementDAL = new SettlementDAL();
+    $commRateLabel = SettlementDAL::formatRateLabel($regSettlementDAL->getDefaultCommissionRate());
+    $feeRateLabel = SettlementDAL::formatRateLabel($regSettlementDAL->getDefaultPaymentProcessingFeeRate());
+    $fixedFeeVal = $regSettlementDAL->getDefaultPaymentProcessingFixedFee();
+    $fixedFeeSuffix = $fixedFeeVal > 0 ? ' + LKR ' . number_format($fixedFeeVal, 2) : '';
+} catch (\Throwable $e) {
+    // Fallback gracefully to default labels
+}
 $appSubmitted = $_SESSION['application_submitted'] ?? null;
 unset($_SESSION['application_submitted']);
 $sessionVerifiedEmail = strtolower(trim((string)($_SESSION['supplier_verified_email'] ?? '')));
@@ -1059,10 +1074,12 @@ $sessionVerifiedEmail = strtolower(trim((string)($_SESSION['supplier_verified_em
                 <div class="badge-info-box">
                     <i class="fas fa-info-circle" style="color:var(--cl-gold); margin-right:6px;"></i>
                     <strong>Transparent Financial Terms:</strong>
-                    Standard marketplace commission is initially 1%. A payment processing fee (2.5%) applies per transaction.
+                    Standard marketplace commission is <?php echo $commRateLabel; ?>%. A payment processing fee (<?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?>) applies per transaction.
                     Orders remain in <em>Pending</em> status until the supplier uploads an official courier waybill/receipt.
                     Net payout statements are generated and settled to your verified bank account.
                 </div>
+
+                <?php echo ezymart_recaptcha_widget_html($supplierRecaptchaCfg, 'supplierRecaptchaContainer', '0 0 18px 0'); ?>
 
                 <button type="submit" class="btn-register" id="btnSubmitSupplier">
                     <i class="fas fa-paper-plane" style="margin-right:8px;"></i> Submit Supplier Application
@@ -1548,6 +1565,21 @@ $sessionVerifiedEmail = strtolower(trim((string)($_SESSION['supplier_verified_em
                     return false;
                 }
 
+                var supplierRecaptchaEnabled = <?php echo !empty($supplierRecaptchaCfg['enabled']) ? 'true' : 'false'; ?>;
+                if (supplierRecaptchaEnabled) {
+                    var recaptchaToken = '';
+                    if (typeof window.grecaptcha !== 'undefined' && typeof window.grecaptcha.getResponse === 'function') {
+                        recaptchaToken = window.clRenderSupplierRecaptchaWidgetId !== null
+                            ? window.grecaptcha.getResponse(window.clRenderSupplierRecaptchaWidgetId)
+                            : window.grecaptcha.getResponse();
+                    }
+                    if (!recaptchaToken) {
+                        e.preventDefault();
+                        alert('Please complete the Google reCAPTCHA verification checkbox before submitting your application.');
+                        return false;
+                    }
+                }
+
                 var btn = document.getElementById('btnSubmitSupplier');
                 if (btn) {
                     btn.disabled = true;
@@ -1558,4 +1590,5 @@ $sessionVerifiedEmail = strtolower(trim((string)($_SESSION['supplier_verified_em
         }
     });
     </script>
+    <?php echo ezymart_recaptcha_script_html($supplierRecaptchaCfg, 'supplierRecaptchaContainer', 'clRenderSupplierRecaptcha'); ?>
 <?php require_once __DIR__ . '/../views/partials/footer.php'; ?>

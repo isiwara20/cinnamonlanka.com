@@ -37,6 +37,13 @@ class ReviewDAL {
         } catch (\Exception $e) {
             // Column already exists
         }
+        try {
+            $this->conn->exec(
+                "ALTER TABLE {$this->table} ADD COLUMN order_id INT NULL AFTER user_id"
+            );
+        } catch (\Exception $e) {
+            // Column already exists
+        }
     }
 
     public function getByProduct($productId) {
@@ -106,19 +113,34 @@ class ReviewDAL {
         return $ratings;
     }
 
-    public function create($productId, $userId, $userName, $rating, $comment) {
+    public function create($productId, $userId, $userName, $rating, $comment, ?int $orderId = null) {
         $stmt = $this->conn->prepare(
             "INSERT INTO {$this->table}
-             (product_id, user_id, user_name, rating, comment, status)
-             VALUES (:product_id, :user_id, :user_name, :rating, :comment, 'pending')"
+             (product_id, user_id, order_id, user_name, rating, comment, status)
+             VALUES (:product_id, :user_id, :order_id, :user_name, :rating, :comment, 'pending')"
         );
         return $stmt->execute([
             ':product_id' => $productId,
             ':user_id' => $userId,
+            ':order_id' => $orderId,
             ':user_name' => $userName,
             ':rating' => $rating,
             ':comment' => $comment,
         ]);
+    }
+
+    /**
+     * Return product IDs already reviewed by a user (for a specific order when order_id is stored, or any review by user for those products).
+     *
+     * @return int[]
+     */
+    public function getReviewedProductIdsByUserOrder(int $userId, int $orderId): array
+    {
+        $stmt = $this->conn->prepare(
+            "SELECT DISTINCT product_id FROM {$this->table} WHERE user_id = :uid AND (order_id = :oid OR order_id IS NULL)"
+        );
+        $stmt->execute([':uid' => $userId, ':oid' => $orderId]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
     public function updateStatus(int $id, string $status): bool {

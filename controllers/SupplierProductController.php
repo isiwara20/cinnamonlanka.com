@@ -71,6 +71,11 @@ function handleProductUpload(string $field): ?string
     $filename = 'prod_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
     $dest = $dir . '/' . $filename;
     if (move_uploaded_file($file['tmp_name'], $dest)) {
+        require_once __DIR__ . '/../services/ImageOptimizer.php';
+        $normalizedPath = ImageOptimizer::optimizeProductSquare($dest, 800, 82);
+        if (is_string($normalizedPath) && file_exists($normalizedPath)) {
+            $filename = basename($normalizedPath);
+        }
         return 'assets/uploads/products/' . $filename;
     }
     return null;

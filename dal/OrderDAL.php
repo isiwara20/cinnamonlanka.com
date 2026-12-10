@@ -74,6 +74,8 @@ class OrderDAL {
             "ALTER TABLE orders ADD COLUMN payment_gateway VARCHAR(30) NULL AFTER payment_method",
             "ALTER TABLE orders ADD COLUMN payment_surcharge DECIMAL(10,2) DEFAULT 0 AFTER payment_gateway",
             "ALTER TABLE orders MODIFY COLUMN payment_method VARCHAR(30) DEFAULT 'cod'",
+            "ALTER TABLE orders ADD COLUMN payment_transaction_ref VARCHAR(120) NULL AFTER payment_status",
+            "ALTER TABLE orders ADD COLUMN customer_received_at DATETIME NULL AFTER order_status",
         ];
 
         foreach ($migrations as $sql) {
@@ -164,6 +166,75 @@ class OrderDAL {
     public function updatePaymentStatus($orderId, $status) {
         $stmt = $this->conn->prepare("UPDATE orders SET payment_status = :status WHERE id = :id");
         return $stmt->execute([':status' => $status, ':id' => $orderId]);
+    }
+
+    public function findOrderByPaymentReference(string $reference, ?int $excludeOrderId = null): ?array
+    {
+        $norm = strtoupper(trim($reference));
+        if ($norm === '') {
+            return null;
+        }
+        $sql = "SELECT id, order_number, payment_transaction_ref FROM orders WHERE UPPER(TRIM(COALESCE(payment_transaction_ref, ''))) = :ref";
+        $params = [':ref' => $norm];
+        if ($excludeOrderId !== null && $excludeOrderId > 0) {
+            $sql .= " AND id != :eid";
+            $params[':eid'] = $excludeOrderId;
+        }
+        $sql .= " LIMIT 1";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    public function updatePaymentStatusWithReference(int $orderId, string $status, ?string $transactionRef = null): array
+    {
+        $ref = trim((string)$transactionRef);
+        if ($status === 'paid' && $ref !== '') {
+            $dup = $this->findOrderByPaymentReference($ref, $orderId);
+            if ($dup) {
+                return [
+                    'success' => false,
+                    'message' => 'Duplicate bank transaction reference! Reference "' . $ref . '" is already recorded for Order #' . ($dup['order_number'] ?? $dup['id']) . '.'
+                ];
+            }
+        }
+
+        if ($ref !== '') {
+            $stmt = $this->conn->prepare("UPDATE orders SET payment_status = :status, payment_transaction_ref = :ref, updated_at = CURRENT_TIMESTAMP WHERE id = :id");
+            $ok = $stmt->execute([':status' => $status, ':ref' => $ref, ':id' => $orderId]);
+        } else {
+            $stmt = $this->conn->prepare("UPDATE orders SET payment_status = :status, updated_at = CURRENT_TIMESTAMP WHERE id = :id");
+            $ok = $stmt->execute([':status' => $status, ':id' => $orderId]);
+        }
+
+        return [
+            'success' => $ok,
+            'message' => $ok ? 'Payment status updated successfully.' : 'Failed to update payment status.'
+        ];
+    }
+
+    public function markReceivedByCustomer(int $orderId, int $userId): array
+    {
+        $stmt = $this->conn->prepare("SELECT id, order_status, courier_receipt_path, customer_received_at FROM orders WHERE id = :id AND user_id = :uid LIMIT 1");
+        $stmt->execute([':id' => $orderId, ':uid' => $userId]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$order) {
+            return ['success' => false, 'message' => 'Order not found.'];
+        }
+        $cur = strtolower((string)($order['order_status'] ?? ''));
+        if (!in_array($cur, ['shipped', 'in_transit', 'delivered', 'completed'], true)) {
+            return ['success' => false, 'message' => 'Order receipt confirmation is available once your order has been shipped.'];
+        }
+
+        $nextStatus = ($cur === 'completed') ? 'completed' : 'delivered';
+        $upd = $this->conn->prepare("UPDATE orders SET order_status = :st, customer_received_at = COALESCE(customer_received_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP WHERE id = :id AND user_id = :uid");
+        $ok = $upd->execute([':st' => $nextStatus, ':id' => $orderId, ':uid' => $userId]);
+
+        return [
+            'success' => $ok,
+            'message' => $ok ? 'Thank you! You have confirmed receipt of this order. You can now review your products below.' : 'Could not update order confirmation.'
+        ];
     }
 
     public function updateOrderStatus($orderId, $status) {

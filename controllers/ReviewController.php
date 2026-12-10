@@ -18,12 +18,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $productId = (int)($_POST['product_id'] ?? 0);
+        $orderId = !empty($_POST['order_id']) ? (int)$_POST['order_id'] : null;
         $rating = (int)($_POST['rating'] ?? 5);
         $comment = trim($_POST['comment'] ?? '');
         $slug = $_POST['product_slug'] ?? '';
+        $redirectTo = trim((string)($_POST['redirect_to'] ?? ''));
 
         // Validate
         if ($productId === 0 || empty($comment)) {
+            if ($redirectTo === 'my_orders' && $orderId) {
+                $_SESSION['myorders_flash'] = ['type' => 'error', 'message' => 'Please enter your review comment.'];
+                header('Location: ' . BASE_URL . 'my-orders.php?id=' . $orderId);
+                exit;
+            }
             header('Location: ' . BASE_URL . 'product.php?slug=' . urlencode($slug) . '&review_error=1');
             exit;
         }
@@ -35,7 +42,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $userName = $_SESSION['user_name'] ?? 'Anonymous';
         $userId = $_SESSION['user_id'];
 
-        $result = $reviewDAL->create($productId, $userId, $userName, $rating, $comment);
+        $result = $reviewDAL->create($productId, $userId, $userName, $rating, $comment, $orderId);
+
+        if ($redirectTo === 'my_orders' && $orderId) {
+            $_SESSION['myorders_flash'] = $result
+                ? ['type' => 'success', 'message' => 'Thank you! Your product review has been submitted for approval.']
+                : ['type' => 'error', 'message' => 'Failed to submit review. Please try again.'];
+            header('Location: ' . BASE_URL . 'my-orders.php?id=' . $orderId);
+            exit;
+        }
 
         if ($result) {
             header('Location: ' . BASE_URL . 'product.php?slug=' . urlencode($slug) . '&review_success=1#tab-reviews');

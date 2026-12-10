@@ -5,6 +5,8 @@
  * Features responsive 2-column layout: Left-side brand image on large screens, hidden on smaller screens.
  */
 require_once __DIR__ . '/config/app.php';
+require_once __DIR__ . '/helpers/recaptcha.php';
+$rfqRecaptchaCfg = ezymart_recaptcha_config();
 
 // Feature gate check
 if (function_exists('is_feature_rfq_enabled') && !is_feature_rfq_enabled()) {
@@ -521,6 +523,8 @@ require_once __DIR__ . '/views/partials/category-nav.php';
                     <textarea name="specifications" rows="3" placeholder="e.g. Moisture content < 12%, Volatile oil > 2.5%, EU Organic Certification, Certificate of Origin, specific quill length..." class="rfq-textarea"></textarea>
                 </div>
 
+                <?php echo ezymart_recaptcha_widget_html($rfqRecaptchaCfg, 'rfqRecaptchaContainer', '0 0 22px 0'); ?>
+
                 <div>
                     <button type="submit" id="submitRfqBtn" class="rfq-submit-btn">
                         <i class="fas fa-paper-plane"></i> Request Official Wholesale Quotation
@@ -533,5 +537,29 @@ require_once __DIR__ . '/views/partials/category-nav.php';
         </main>
     </div>
 </div>
+
+<?php if (!empty($rfqRecaptchaCfg['enabled'])): ?>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var rfqForm = document.getElementById('submitRfqBtn') ? document.getElementById('submitRfqBtn').closest('form') : null;
+    if (rfqForm) {
+        rfqForm.addEventListener('submit', function(e) {
+            var token = '';
+            if (typeof window.grecaptcha !== 'undefined' && typeof window.grecaptcha.getResponse === 'function') {
+                token = window.clRenderRfqRecaptchaWidgetId !== null
+                    ? window.grecaptcha.getResponse(window.clRenderRfqRecaptchaWidgetId)
+                    : window.grecaptcha.getResponse();
+            }
+            if (!token) {
+                e.preventDefault();
+                alert('Please complete the Google reCAPTCHA verification checkbox.');
+                return false;
+            }
+        });
+    }
+});
+</script>
+<?php echo ezymart_recaptcha_script_html($rfqRecaptchaCfg, 'rfqRecaptchaContainer', 'clRenderRfqRecaptcha'); ?>
+<?php endif; ?>
 
 <?php require_once __DIR__ . '/views/partials/footer.php'; ?>

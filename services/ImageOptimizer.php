@@ -121,6 +121,111 @@ class ImageOptimizer {
     }
 
     /**
+     * Normalize a supplier/catalog product image into uniform square dimensions (e.g., 800x800).
+     * Center-crops without distortion so every product photo matches listing card proportions.
+     */
+    public static function optimizeProductSquare($filePath, $targetSize = 800, $quality = 82) {
+        if (!file_exists($filePath) || !function_exists('imagecreatetruecolor')) {
+            return $filePath;
+        }
+
+        $imageInfo = @getimagesize($filePath);
+        if (!$imageInfo) {
+            return $filePath;
+        }
+
+        $mime = $imageInfo['mime'] ?? '';
+        $image = null;
+        switch ($mime) {
+            case 'image/jpeg':
+                $image = function_exists('imagecreatefromjpeg') ? @imagecreatefromjpeg($filePath) : null;
+                if ($image && function_exists('exif_read_data')) {
+                    $exif = @exif_read_data($filePath);
+                    $orientation = (int)($exif['Orientation'] ?? 1);
+                    if ($orientation === 3 && function_exists('imagerotate')) {
+                        $rot = @imagerotate($image, 180, 0);
+                        if ($rot) { imagedestroy($image); $image = $rot; }
+                    } elseif ($orientation === 6 && function_exists('imagerotate')) {
+                        $rot = @imagerotate($image, -90, 0);
+                        if ($rot) { imagedestroy($image); $image = $rot; }
+                    } elseif ($orientation === 8 && function_exists('imagerotate')) {
+                        $rot = @imagerotate($image, 90, 0);
+                        if ($rot) { imagedestroy($image); $image = $rot; }
+                    }
+                }
+                break;
+            case 'image/png':
+                $image = function_exists('imagecreatefrompng') ? @imagecreatefrompng($filePath) : null;
+                break;
+            case 'image/webp':
+                $image = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($filePath) : null;
+                break;
+            default:
+                return $filePath;
+        }
+
+        if (!$image) {
+            return $filePath;
+        }
+
+        $origWidth = imagesx($image);
+        $origHeight = imagesy($image);
+        if ($origWidth <= 0 || $origHeight <= 0) {
+            imagedestroy($image);
+            return $filePath;
+        }
+
+        $cropSize = min($origWidth, $origHeight);
+        $srcX = (int)floor(($origWidth - $cropSize) / 2);
+        $srcY = (int)floor(($origHeight - $cropSize) / 2);
+
+        $canvas = imagecreatetruecolor($targetSize, $targetSize);
+        if ($mime === 'image/png' || $mime === 'image/webp') {
+            imagealphablending($canvas, false);
+            imagesavealpha($canvas, true);
+            $transparent = imagecolorallocatealpha($canvas, 0, 0, 0, 127);
+            imagefilledrectangle($canvas, 0, 0, $targetSize, $targetSize, $transparent);
+        }
+
+        imagecopyresampled(
+            $canvas,
+            $image,
+            0, 0,
+            $srcX, $srcY,
+            $targetSize, $targetSize,
+            $cropSize, $cropSize
+        );
+        imagedestroy($image);
+
+        $outputPath = $filePath;
+        if (function_exists('imagewebp')) {
+            $outputPath = preg_replace('/\.(jpe?g|png|webp)$/i', '.webp', $filePath);
+            if (@imagewebp($canvas, $outputPath, $quality)) {
+                if ($outputPath !== $filePath && file_exists($filePath)) {
+                    @unlink($filePath);
+                }
+            } else {
+                $outputPath = $filePath;
+            }
+        } else {
+            switch ($mime) {
+                case 'image/jpeg':
+                    if (function_exists('imagejpeg')) @imagejpeg($canvas, $outputPath, $quality);
+                    break;
+                case 'image/png':
+                    if (function_exists('imagepng')) {
+                        $pngQuality = (int)round((100 - $quality) / 11.1);
+                        @imagepng($canvas, $outputPath, min($pngQuality, 9));
+                    }
+                    break;
+            }
+        }
+
+        imagedestroy($canvas);
+        return $outputPath;
+    }
+
+    /**
      * Optimize a product gallery image
      * Max 900px wide, quality 75
      */

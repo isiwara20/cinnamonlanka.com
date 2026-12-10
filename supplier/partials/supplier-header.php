@@ -3084,9 +3084,6 @@ $isSidebarCollapsed = (!empty($_COOKIE['supplier_sidebar_collapsed']) && $_COOKI
                     <a href="<?php echo BASE_URL; ?>supplier/orders.php" class="nav-item <?php echo $activePage === 'orders' ? 'active' : ''; ?>">
                         <i class="fas fa-shipping-fast"></i><span>Orders & Courier</span>
                     </a>
-                    <a href="<?php echo BASE_URL; ?>supplier/rfq.php" class="nav-item <?php echo $activePage === 'rfq' ? 'active' : ''; ?>">
-                        <i class="fas fa-file-contract"></i><span>Wholesale RFQ</span>
-                    </a>
                 </div>
 
                 <div class="nav-section">

@@ -43,6 +43,12 @@ class SettlementDAL
         return ($val !== null && is_numeric($val)) ? (float)$val : 0.00;
     }
 
+    public static function formatRateLabel(float $rate): string
+    {
+        $formatted = rtrim(rtrim(number_format($rate, 2, '.', ''), '0'), '.');
+        return $formatted === '' ? '0' : $formatted;
+    }
+
     /**
      * Compute financial deductions for an item or transaction.
      * 
@@ -76,6 +82,7 @@ class SettlementDAL
     {
         $defaultCommRate = $this->getDefaultCommissionRate();
         $defaultFeeRate = $this->getDefaultPaymentProcessingFeeRate();
+        $defaultFixedFee = $this->getDefaultPaymentProcessingFixedFee();
 
         $sql = "SELECT oi.*, o.order_number, o.created_at as order_date, o.order_status
                 FROM order_items oi
@@ -95,14 +102,21 @@ class SettlementDAL
         // Ensure calculations are strictly populated according to SRS 9.3
         foreach ($items as &$item) {
             $gross = (float)$item['total'];
-            $commRate = (float)($item['commission_rate'] ?? 0) > 0 ? (float)$item['commission_rate'] : $defaultCommRate;
-            $feeRate = (float)($item['payment_fee_rate'] ?? 0) > 0 ? (float)$item['payment_fee_rate'] : $defaultFeeRate;
+            $hasStoredComm = isset($item['commission_rate']) && $item['commission_rate'] !== null && (float)$item['commission_amount'] > 0;
+            $hasStoredFee = isset($item['payment_fee_rate']) && $item['payment_fee_rate'] !== null && (float)$item['payment_fee_amount'] > 0;
+
+            $commRate = $hasStoredComm ? (float)$item['commission_rate'] : $defaultCommRate;
+            $feeRate = $hasStoredFee ? (float)$item['payment_fee_rate'] : $defaultFeeRate;
 
             $item['commission_rate'] = $commRate;
             $item['payment_fee_rate'] = $feeRate;
 
-            $item['commission_amount'] = round($gross * ($commRate / 100.0), 2);
-            $item['payment_fee_amount'] = round($gross * ($feeRate / 100.0), 2);
+            $item['commission_amount'] = $hasStoredComm
+                ? (float)$item['commission_amount']
+                : round($gross * ($commRate / 100.0), 2);
+            $item['payment_fee_amount'] = $hasStoredFee
+                ? (float)$item['payment_fee_amount']
+                : round(($gross * ($feeRate / 100.0)) + $defaultFixedFee, 2);
             $item['supplier_net_payable'] = max(0.00, round($gross - (float)$item['commission_amount'] - (float)$item['payment_fee_amount'], 2));
         }
         unset($item);
@@ -263,6 +277,100 @@ class SettlementDAL
         }
 
         return $ok;
+    }
+
+    public function findByPaymentReference(string $reference, ?int $excludeSettlementId = null): ?array
+    {
+        $norm = strtoupper(trim($reference));
+        if ($norm === '') {
+            return null;
+        }
+        $sql = "SELECT id, settlement_number, supplier_id, payment_reference FROM supplier_settlements WHERE UPPER(TRIM(COALESCE(payment_reference, ''))) = :ref";
+        $params = [':ref' => $norm];
+        if ($excludeSettlementId !== null && $excludeSettlementId > 0) {
+            $sql .= " AND id != :eid";
+            $params[':eid'] = $excludeSettlementId;
+        }
+        $sql .= " LIMIT 1";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    /**
+     * Record a direct supplier payment made by Cinnamon Lanka from Admin Portal.
+     */
+    public function createManualPayment(
+        int $supplierId,
+        float $amount,
+        string $reference,
+        int $adminId,
+        string $paymentMethod = 'bank_transfer',
+        ?string $receiptPath = null,
+        string $paidDate = '',
+        string $notes = ''
+    ): ?int {
+        $settlementNumber = 'PAY-' . date('Ymd') . '-' . rand(1000, 9999);
+        $paidAt = ($paidDate !== '' && strtotime($paidDate)) ? date('Y-m-d H:i:s', strtotime($paidDate)) : date('Y-m-d H:i:s');
+        $today = substr($paidAt, 0, 10);
+        $fullNotes = trim("Payment by Cinnamon Lanka ({$paymentMethod}). " . $notes);
+
+        $sql = "INSERT INTO supplier_settlements (
+            settlement_number, supplier_id, period_start, period_end,
+            gross_sales_amount, marketplace_commission_amount, payment_processing_fee_amount,
+            authorized_adjustments, net_payable_amount, payment_status, payment_reference,
+            payment_receipt_path, paid_at, notes, admin_id
+        ) VALUES (
+            :num, :sid, :pstart, :pend,
+            :gross, 0.00, 0.00, 0.00, :net, 'paid', :ref,
+            :rpath, :paid_at, :notes, :aid
+        )";
+
+        $stmt = $this->db->prepare($sql);
+        $ok = $stmt->execute([
+            ':num'     => $settlementNumber,
+            ':sid'     => $supplierId,
+            ':pstart'  => $today,
+            ':pend'    => $today,
+            ':gross'   => $amount,
+            ':net'     => $amount,
+            ':ref'     => trim($reference),
+            ':rpath'   => $receiptPath,
+            ':paid_at' => $paidAt,
+            ':notes'   => $fullNotes,
+            ':aid'     => $adminId,
+        ]);
+
+        return $ok ? (int)$this->db->lastInsertId() : null;
+    }
+
+    public function updatePaymentRecord(
+        int $settlementId,
+        string $reference,
+        int $adminId,
+        ?string $receiptPath = null,
+        string $paymentMethod = 'bank_transfer',
+        string $notes = ''
+    ): bool {
+        $sql = "UPDATE supplier_settlements SET
+                payment_reference = :ref,
+                admin_id = :aid,
+                notes = :notes,
+                updated_at = CURRENT_TIMESTAMP";
+        $params = [
+            ':id'    => $settlementId,
+            ':ref'   => trim($reference),
+            ':aid'   => $adminId,
+            ':notes' => trim("Updated payment ({$paymentMethod}). " . $notes),
+        ];
+        if ($receiptPath !== null && $receiptPath !== '') {
+            $sql .= ", payment_receipt_path = :rpath";
+            $params[':rpath'] = $receiptPath;
+        }
+        $sql .= " WHERE id = :id";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute($params);
     }
 
     /**

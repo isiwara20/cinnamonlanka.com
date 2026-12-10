@@ -653,10 +653,71 @@ require_once __DIR__ . '/views/partials/header.php';
                         <p>
                             <strong>Payment:</strong> <?php echo $order['payment_method'] === 'cod' ? 'Cash on Delivery' : 'Card Payment'; ?><br>
                             <strong>Status:</strong> <?php echo ucfirst($order['payment_status']); ?><br>
-                            <strong>Total:</strong> LKR <?php echo number_format($order['total'], 0); ?>
+                            <strong>Total:</strong> LKR <?php echo number_format($order['total'], 0); ?><br>
+                            <?php if (!empty($order['courier_company']) || !empty($order['tracking_id'])): ?>
+                            <strong>Courier:</strong> <?php echo htmlspecialchars($order['courier_company'] ?? 'Courier'); ?><br>
+                            <strong>Tracking No:</strong> <code><?php echo htmlspecialchars($order['tracking_id'] ?? $order['courier_tracking_number'] ?? ''); ?></code>
+                            <?php endif; ?>
                         </p>
                     </div>
                 </div>
+
+                <!-- Live Courier API Tracking Panel -->
+                <div id="liveCourierTrackingBox" style="background:#FFFDF9; border:1px solid #FFE7D9; border-radius:12px; padding:18px 20px; margin-bottom:20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                        <div>
+                            <h4 style="font-size:13px; font-weight:700; color:#B37812; margin:0; text-transform:uppercase; letter-spacing:0.5px;">
+                                <i class="fas fa-satellite-dish"></i> Live Courier Shipment Tracking
+                            </h4>
+                            <span id="liveTrackSummary" style="font-size:12px; color:#64748b;">Checking live carrier status...</span>
+                        </div>
+                        <button type="button" onclick="loadLiveTracking()" style="background:#1E1510; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;">
+                            <i class="fas fa-sync-alt"></i> Refresh Tracking
+                        </button>
+                    </div>
+                    <div id="liveTrackEvents" style="font-size:12.5px; color:#334155;"></div>
+                </div>
+                <script>
+                function loadLiveTracking() {
+                    var sumEl = document.getElementById('liveTrackSummary');
+                    var evEl = document.getElementById('liveTrackEvents');
+                    if (sumEl) sumEl.textContent = 'Querying real-time tracking updates...';
+                    fetch('<?php echo BASE_URL; ?>controllers/CourierController.php?action=live_track&order_number=' + encodeURIComponent(<?php echo json_encode((string)$order['order_number']); ?>))
+                        .then(function(r) { return r.json(); })
+                        .then(function(data) {
+                            if (!data || !data.success) {
+                                if (sumEl) sumEl.textContent = 'Unable to fetch carrier updates right now.';
+                                return;
+                            }
+                            var meta = (data.carrier || 'Carrier') + ' — Status: ' + (data.status || 'Processing');
+                            if (data.location) meta += ' (' + data.location + ')';
+                            if (data.estimated_delivery) meta += ' • ETA: ' + data.estimated_delivery;
+                            if (sumEl) {
+                                sumEl.innerHTML = '<strong>' + meta.replace(/</g, '&lt;') + '</strong>'
+                                    + (data.carrier_url && data.tracking_number ? ' &nbsp;<a href="' + data.carrier_url + '" target="_blank" rel="noopener" style="color:#B37812;font-weight:600;">Track on Carrier Site &rarr;</a>' : '');
+                            }
+                            if (evEl) {
+                                var events = Array.isArray(data.events) ? data.events : [];
+                                if (!events.length) {
+                                    evEl.innerHTML = '<div style="color:#64748b;">Awaiting first carrier scan event.</div>';
+                                } else {
+                                    evEl.innerHTML = events.map(function(ev) {
+                                        var ts = ev.timestamp ? '<span style="color:#64748b;font-size:11px;">' + String(ev.timestamp).replace(/</g, '&lt;') + '</span> &bull; ' : '';
+                                        var loc = ev.location ? ' <span style="color:#96600A;">(' + String(ev.location).replace(/</g, '&lt;') + ')</span>' : '';
+                                        var desc = ev.description ? '<div style="color:#475569;font-size:12px;">' + String(ev.description).replace(/</g, '&lt;') + '</div>' : '';
+                                        return '<div style="padding:8px 0;border-top:1px dashed #EAD7B7;">'
+                                            + ts + '<strong>' + String(ev.status || 'Update').replace(/</g, '&lt;') + '</strong>' + loc + desc
+                                            + '</div>';
+                                    }).join('');
+                                }
+                            }
+                        })
+                        .catch(function() {
+                            if (sumEl) sumEl.textContent = 'Live carrier tracking unavailable.';
+                        });
+                }
+                document.addEventListener('DOMContentLoaded', loadLiveTracking);
+                </script>
 
                 <!-- Items -->
                 <div class="track-items">

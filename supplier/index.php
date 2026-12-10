@@ -14,6 +14,10 @@ $supplierId = (int)$_SESSION['supplier_id'];
 $orderDAL = new OrderDAL();
 $productDAL = new ProductDAL();
 $settlementDAL = new SettlementDAL();
+$commRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultCommissionRate());
+$feeRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultPaymentProcessingFeeRate());
+$fixedFeeVal = $settlementDAL->getDefaultPaymentProcessingFixedFee();
+$fixedFeeSuffix = $fixedFeeVal > 0 ? ' + LKR ' . number_format($fixedFeeVal, 2) : '';
 
 // Fetch supplier metrics
 $metrics = $supplierDAL->getMetrics($supplierId);
@@ -211,7 +215,7 @@ $unsettled = $settlementDAL->getUnsettledSummary($supplierId);
             </h4>
             <ul style="font-size:12.5px; color:#78350f; padding-left:18px; line-height:1.6; margin:0;">
                 <li>Orders remain in <strong>Pending</strong> until courier waybill/receipt is uploaded.</li>
-                <li>Net payout = Eligible Sales − 1% Commission − 2.5% Payment Fee.</li>
+                <li>Net payout = Eligible Sales − <?php echo $commRateLabel; ?>% Commission − <?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?> Payment Fee.</li>
                 <li>Payouts are released upon verified delivery without active customer disputes.</li>
             </ul>
         </div>

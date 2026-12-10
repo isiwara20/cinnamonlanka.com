@@ -40,15 +40,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'update_payment') {
         $orderId = (int)$_POST['order_id'];
         $newStatus = $_POST['payment_status'] ?? '';
-        if ($orderId > 0 && in_array($newStatus, ['pending', 'paid', 'failed'])) {
+        $transactionRef = trim((string)($_POST['payment_transaction_ref'] ?? ''));
+        if ($orderId > 0 && in_array($newStatus, ['pending', 'paid', 'failed'], true)) {
             $order = $orderDAL->getById($orderId);
-            $oldStatus = $order['payment_status'] ?? '';
-            if ($order && $oldStatus !== $newStatus) {
-                $orderDAL->updatePaymentStatus($orderId, $newStatus);
-                lumak_send_payment_status_notification($orderId, $newStatus);
+            if ($newStatus === 'paid' && $transactionRef === '') {
+                $message = 'Please enter the bank transaction reference when confirming payment.';
+                $messageType = 'error';
+            } elseif ($order) {
+                $res = $orderDAL->updatePaymentStatusWithReference($orderId, $newStatus, $transactionRef);
+                $message = $res['message'];
+                $messageType = $res['success'] ? 'success' : 'error';
+                if ($res['success'] && ($order['payment_status'] ?? '') !== $newStatus) {
+                    lumak_send_payment_status_notification($orderId, $newStatus);
+                }
             }
-            $message = 'Payment status updated!';
-            $messageType = 'success';
         }
 
         if (lumak_admin_wants_json_response()) {
@@ -274,11 +279,14 @@ $deliveredOrders = $statusCounts['delivered'] ?? 0;
                                 <td><span class="badge-count"><?php echo $itemCount; ?></span></td>
                                 <td><strong style="font-size:13px;">LKR <?php echo number_format($order['total'], 0); ?></strong></td>
                                 <td>
-                                    <select class="payment-status-select" onchange="updateStatus('payment', <?php echo $order['id']; ?>, this.value)">
+                                    <select class="payment-status-select" data-prev-payment="<?php echo htmlspecialchars($order['payment_status']); ?>" data-tx-ref="<?php echo htmlspecialchars($order['payment_transaction_ref'] ?? ''); ?>" onchange="handleAdminPaymentStatusChange(this, <?php echo (int)$order['id']; ?>, <?php echo htmlspecialchars(json_encode($order['order_number'])); ?>)">
                                         <option value="pending" <?php echo $order['payment_status'] === 'pending' ? 'selected' : ''; ?>>Pending</option>
                                         <option value="paid" <?php echo $order['payment_status'] === 'paid' ? 'selected' : ''; ?>>Paid</option>
                                         <option value="failed" <?php echo $order['payment_status'] === 'failed' ? 'selected' : ''; ?>>Failed</option>
                                     </select>
+                                    <?php if (!empty($order['payment_transaction_ref'])): ?>
+                                        <div style="font-size:10.5px; color:#059669; font-family:monospace; margin-top:2px;">Ref: <?php echo htmlspecialchars($order['payment_transaction_ref']); ?></div>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <select class="order-status-select" data-prev-status="<?php echo htmlspecialchars($order['order_status']); ?>" onchange="handleAdminOrderStatusChange(this, <?php echo (int)$order['id']; ?>)">
@@ -290,9 +298,10 @@ $deliveredOrders = $statusCounts['delivered'] ?? 0;
                                     </select>
                                 </td>
                                 <td><small style="color:#888;"><?php echo date('M d, Y', strtotime($order['created_at'])); ?></small></td>
-                                <td>
+                                <td style="white-space:nowrap;">
                                     <a href="<?php echo BASE_URL; ?>admin/order-detail.php?id=<?php echo $order['id']; ?>" class="btn-view-order"><i class="fas fa-eye"></i> View</a>
-                                    <button class="btn-print-label" onclick="printLabel(<?php echo $order['id']; ?>)"><i class="fas fa-print"></i> Label</button>
+                                    <button class="btn-print-label" onclick="printPackingSlip(<?php echo $order['id']; ?>)" title="Print Packing Slip"><i class="fas fa-file-invoice"></i> Slip</button>
+                                    <button class="btn-print-label" onclick="printLabel(<?php echo $order['id']; ?>)" title="Print Shipping Label"><i class="fas fa-print"></i> Label</button>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
@@ -329,11 +338,61 @@ $deliveredOrders = $statusCounts['delivered'] ?? 0;
         window.open('<?php echo BASE_URL; ?>admin/print-label.php?id=' + orderId, '_blank', 'width=520,height=760');
     }
 
-    function updatePaymentStatus(orderId, value) {
+    function printPackingSlip(orderId) {
+        window.open('<?php echo BASE_URL; ?>admin/print-packing-slip.php?id=' + orderId, '_blank', 'width=840,height=920');
+    }
+
+    var activePaymentSelect = null;
+    var activePaymentOrderId = 0;
+
+    function showOrdersToast(msg, ok) {
+        var toast = document.createElement('div');
+        var clr = ok ? '#16a34a' : '#dc2626';
+        toast.style.cssText = 'position:fixed; bottom:30px; right:30px; z-index:9999; background:#fff; color:' + clr + '; padding:14px 20px; border-radius:12px; font-size:13px; display:flex; align-items:center; gap:10px; box-shadow:0 8px 30px rgba(0,0,0,0.12); border-left:4px solid ' + clr + '; font-family:Poppins,sans-serif;';
+        toast.innerHTML = '<i class="fas fa-' + (ok ? 'check-circle' : 'exclamation-circle') + '"></i> ' + String(msg).replace(/</g, '&lt;');
+        document.body.appendChild(toast);
+        setTimeout(function() { toast.remove(); }, 4500);
+    }
+
+    function handleAdminPaymentStatusChange(selectEl, orderId, orderNumber) {
+        var newVal = selectEl.value;
+        if (newVal === 'paid') {
+            activePaymentSelect = selectEl;
+            activePaymentOrderId = orderId;
+            document.getElementById('confirmPaymentOrderLabel').textContent = 'Order #' + orderNumber;
+            document.getElementById('confirmPaymentRefInput').value = selectEl.getAttribute('data-tx-ref') || '';
+            document.getElementById('confirmOrderPaymentModal').style.display = 'flex';
+            return;
+        }
+        updatePaymentStatus(orderId, newVal, '', selectEl);
+    }
+
+    function cancelConfirmOrderPayment() {
+        document.getElementById('confirmOrderPaymentModal').style.display = 'none';
+        if (activePaymentSelect) {
+            activePaymentSelect.value = activePaymentSelect.getAttribute('data-prev-payment') || 'pending';
+        }
+        activePaymentSelect = null;
+    }
+
+    function submitConfirmOrderPayment(e) {
+        e.preventDefault();
+        var refInput = document.getElementById('confirmPaymentRefInput');
+        var txRef = (refInput.value || '').trim();
+        if (!txRef) {
+            alert('Please enter a Bank Transaction Reference.');
+            refInput.focus();
+            return;
+        }
+        updatePaymentStatus(activePaymentOrderId, 'paid', txRef, activePaymentSelect);
+    }
+
+    function updatePaymentStatus(orderId, value, txRef, selectEl) {
         var formData = new FormData();
         formData.append('action', 'update_payment');
         formData.append('order_id', orderId);
         formData.append('payment_status', value);
+        if (txRef) formData.append('payment_transaction_ref', txRef);
 
         fetch(window.location.href, {
             method: 'POST',
@@ -341,11 +400,20 @@ $deliveredOrders = $statusCounts['delivered'] ?? 0;
             headers: { 'X-Requested-With': 'XMLHttpRequest' }
         }).then(function(r) { return r.json().catch(function() { return { success: true }; }); })
         .then(function(result) {
-            var toast = document.createElement('div');
-            toast.style.cssText = 'position:fixed; bottom:30px; right:30px; z-index:9999; background:#fff; color:#16a34a; padding:14px 20px; border-radius:12px; font-size:13px; display:flex; align-items:center; gap:10px; box-shadow:0 8px 30px rgba(0,0,0,0.12); border-left:4px solid #16a34a; animation:slideInRight 0.4s ease, fadeOutRight 0.5s ease 3s forwards; font-family:Poppins,sans-serif;';
-            toast.innerHTML = '<i class="fas fa-check-circle"></i> ' + ((result && result.message) || 'Payment status updated!');
-            document.body.appendChild(toast);
-            setTimeout(function() { toast.remove(); }, 4000);
+            if (result && result.success) {
+                document.getElementById('confirmOrderPaymentModal').style.display = 'none';
+                if (selectEl) {
+                    selectEl.setAttribute('data-prev-payment', value);
+                    if (txRef) selectEl.setAttribute('data-tx-ref', txRef);
+                }
+                showOrdersToast(result.message || 'Payment status updated!', true);
+                if (txRef) setTimeout(function() { window.location.reload(); }, 900);
+            } else {
+                if (selectEl) {
+                    selectEl.value = selectEl.getAttribute('data-prev-payment') || 'pending';
+                }
+                showOrdersToast((result && result.message) || 'Payment confirmation failed.', false);
+            }
         });
     }
 
@@ -373,5 +441,25 @@ $deliveredOrders = $statusCounts['delivered'] ?? 0;
     }
     </script>
     <?php include __DIR__ . '/partials/shipping-overlay.php'; ?>
+    <!-- CONFIRM PAYMENT & BANK REFERENCE MODAL -->
+    <div id="confirmOrderPaymentModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999; align-items:center; justify-content:center; padding:20px;">
+        <div style="background:#fff; border-radius:14px; max-width:440px; width:100%; padding:24px; box-shadow:0 20px 45px rgba(0,0,0,0.2);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
+                <h3 style="margin:0; font-size:16px; font-weight:700; color:#1E1510;"><i class="fas fa-university" style="color:#B37812; margin-right:6px;"></i> Confirm Payment (<span id="confirmPaymentOrderLabel"></span>)</h3>
+                <button type="button" onclick="cancelConfirmOrderPayment()" style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">&times;</button>
+            </div>
+            <form onsubmit="submitConfirmOrderPayment(event)">
+                <div style="margin-bottom:16px;">
+                    <label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:6px;">Bank Transaction Reference <span style="color:#ef4444;">*</span></label>
+                    <input type="text" id="confirmPaymentRefInput" required placeholder="e.g. TXN-2026-9981234" style="width:100%; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;">
+                    <p style="font-size:11px; color:#64748b; margin-top:6px;">Validated automatically against existing orders to prevent duplicate references.</p>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button type="button" onclick="cancelConfirmOrderPayment()" style="padding:9px 14px; border:1px solid #cbd5e1; background:#fff; border-radius:8px; cursor:pointer; font-size:13px;">Cancel</button>
+                    <button type="submit" style="padding:9px 18px; border:none; background:#059669; color:#fff; border-radius:8px; cursor:pointer; font-weight:600; font-size:13px;">Confirm Payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </body>
 </html>

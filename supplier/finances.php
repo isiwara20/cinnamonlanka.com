@@ -4,7 +4,7 @@
  * Strictly implements SRS Addendum Section 9.3:
  * Supplier Net Payable = Eligible Transaction Amount - Marketplace Commission (1%) - Payment Processing Fee (2.5%) - Other Authorized Adjustments
  */
-$pageTitle = 'Finances & Payouts';
+$pageTitle = 'Earnings & Payouts';
 $currentPage = 'finances';
 require_once __DIR__ . '/partials/supplier-header.php';
 require_once __DIR__ . '/../dal/SettlementDAL.php';
@@ -15,12 +15,22 @@ $settlementDAL = new SettlementDAL();
 $unsettled = $settlementDAL->getUnsettledSummary($supplierId);
 $settlements = $settlementDAL->getBySupplier($supplierId);
 $adjustments = $settlementDAL->getAdjustments($supplierId);
+$totalPaidByHub = 0.0;
+foreach ($settlements as $stRow) {
+    if (strtolower((string)($stRow['status'] ?? $stRow['payment_status'] ?? '')) === 'paid') {
+        $totalPaidByHub += (float)($stRow['net_payable'] ?? $stRow['net_payable_amount'] ?? 0);
+    }
+}
+$commRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultCommissionRate());
+$feeRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultPaymentProcessingFeeRate());
+$fixedFeeVal = $settlementDAL->getDefaultPaymentProcessingFixedFee();
+$fixedFeeSuffix = $fixedFeeVal > 0 ? ' + LKR ' . number_format($fixedFeeVal, 2) : '';
 ?>
 
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
     <div>
         <h3 style="font-size:18px; font-weight:700; color:#1E1510; margin:0;">Financial Statements & Export Payouts</h3>
-        <p style="font-size:13px; color:#64748b; margin-top:2px;">Automated 1% commission deduction, payment fees and verified bank settlements</p>
+        <p style="font-size:13px; color:#64748b; margin-top:2px;">Automated <?php echo $commRateLabel; ?>% commission deduction, <?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?> payment processing fees and verified bank settlements</p>
     </div>
 </div>
 
@@ -30,17 +40,17 @@ $adjustments = $settlementDAL->getAdjustments($supplierId);
         Marketplace Payout Calculation Rule (SRS Addendum Section 9.3)
     </div>
     <div style="font-size:clamp(13px, 2.5vw, 16px); font-weight:600; color:#ffffff; font-family:monospace; margin-bottom:14px; word-break:break-word; line-height:1.4;">
-        Net Payable = Eligible Gross − Marketplace Fee (1%) − Gateway Fee (2.5%) − Adjustments
+        Net Payable = Eligible Gross − Marketplace Fee (<?php echo $commRateLabel; ?>%) − Gateway Fee (<?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?>) − Adjustments
     </div>
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; font-size:12.5px; color:#D6C8B4; border-top:1px solid rgba(255,255,255,0.12); padding-top:14px;">
         <div>
             <strong style="color:#fff;">Eligible Gross:</strong> Delivered customer orders without open disputes.
         </div>
         <div>
-            <strong style="color:var(--cl-gold);">Marketplace Fee:</strong> Fixed 1% platform fee.
+            <strong style="color:var(--cl-gold);">Marketplace Fee:</strong> <?php echo $commRateLabel; ?>% platform fee.
         </div>
         <div>
-            <strong style="color:#a78bfa;">Payment Fee:</strong> 2.5% gateway interchange fee.
+            <strong style="color:#a78bfa;">Payment Fee:</strong> <?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?> payment processing fee.
         </div>
         <div>
             <strong style="color:#34d399;">Disbursement:</strong> Direct bank transfer to verified Sri Lankan account.
@@ -70,7 +80,7 @@ $adjustments = $settlementDAL->getAdjustments($supplierId);
     <div class="stat-card" style="border-left:4px solid var(--cl-gold, #B37812);">
         <div class="stat-card-inner" style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
             <div class="stat-card-content" style="min-width:0; flex:1;">
-                <p style="font-size:11.5px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.4px; margin:0 0 6px 0;">Marketplace Fee (1%)</p>
+                <p style="font-size:11.5px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.4px; margin:0 0 6px 0;">Marketplace Fee (<?php echo $commRateLabel; ?>%)</p>
                 <h3 style="font-size:clamp(20px, 4vw, 24px); font-weight:700; color:var(--cl-gold, #B37812); margin:0 0 6px 0; word-break:break-word;">
                     -LKR <?php echo number_format($unsettled['marketplace_commission'] ?? 0, 2); ?>
                 </h3>
@@ -86,7 +96,7 @@ $adjustments = $settlementDAL->getAdjustments($supplierId);
     <div class="stat-card" style="border-left:4px solid #8b5cf6;">
         <div class="stat-card-inner" style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
             <div class="stat-card-content" style="min-width:0; flex:1;">
-                <p style="font-size:11.5px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.4px; margin:0 0 6px 0;">Payment Gateway Fee (2.5%)</p>
+                <p style="font-size:11.5px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.4px; margin:0 0 6px 0;">Payment Processing Fee (<?php echo $feeRateLabel; ?>%<?php echo htmlspecialchars($fixedFeeSuffix); ?>)</p>
                 <h3 style="font-size:clamp(20px, 4vw, 24px); font-weight:700; color:#7c3aed; margin:0 0 6px 0; word-break:break-word;">
                     -LKR <?php echo number_format($unsettled['payment_processing_fees'] ?? 0, 2); ?>
                 </h3>
@@ -113,12 +123,28 @@ $adjustments = $settlementDAL->getAdjustments($supplierId);
             </div>
         </div>
     </div>
+
+    <!-- Total Paid by Cinnamon Lanka -->
+    <div class="stat-card" style="border-left:4px solid #0ea5e9;">
+        <div class="stat-card-inner" style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+            <div class="stat-card-content" style="min-width:0; flex:1;">
+                <p style="font-size:11.5px; color:#64748b; font-weight:600; text-transform:uppercase; letter-spacing:0.4px; margin:0 0 6px 0;">Paid by Cinnamon Lanka</p>
+                <h3 style="font-size:clamp(20px, 4vw, 24px); font-weight:700; color:#0369a1; margin:0 0 6px 0; word-break:break-word;">
+                    LKR <?php echo number_format($totalPaidByHub, 2); ?>
+                </h3>
+                <span style="font-size:11.5px; color:#64748b; display:block; line-height:1.3;">Total verified bank transfers received</span>
+            </div>
+            <div class="stat-card-icon-box" style="width:40px; height:40px; min-width:40px; border-radius:10px; background:#e0f2fe; color:#0284c7; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0;">
+                <i class="fas fa-university"></i>
+            </div>
+        </div>
+    </div>
 </div>
 
-<!-- SETTLEMENT PAYOUT HISTORY -->
+<!-- PAYMENTS RECEIVED FROM CINNAMON LANKA -->
 <div class="supplier-card" style="margin-bottom:28px;">
     <h4 style="font-size:16px; font-weight:700; color:#1E1510; margin-bottom:16px; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
-        <i class="fas fa-history" style="color:var(--cl-gold); margin-right:8px;"></i> Settlement Batch Payout History
+        <i class="fas fa-history" style="color:var(--cl-gold); margin-right:8px;"></i> Cinnamon Lanka Payments &amp; Payout Statements
     </h4>
 
     <div class="supplier-filter-bar">
@@ -135,8 +161,8 @@ $adjustments = $settlementDAL->getAdjustments($supplierId);
                     <th>Batch Reference</th>
                     <th>Period Covered</th>
                     <th>Gross Amount</th>
-                    <th>1% Comm</th>
-                    <th>2.5% Fee</th>
+                    <th><?php echo $commRateLabel; ?>% Comm</th>
+                    <th><?php echo $feeRateLabel; ?>% Fee</th>
                     <th>Net Transferred</th>
                     <th>Status</th>
                     <th>Payment Slip</th>

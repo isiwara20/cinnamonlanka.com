@@ -458,10 +458,6 @@ if ($isCurrentHomePage):
                 <a href="<?php echo BASE_URL; ?>become-a-supplier.php" class="top-link top-bar-hide-laptop"><i class="fas fa-handshake"></i> <span>Sell with Us</span></a>
                 <span class="top-bar-divider top-bar-hide-laptop"></span>
                 <?php endif; ?>
-                <?php if (function_exists('is_feature_supplier_portal_enabled') ? is_feature_supplier_portal_enabled() : true): ?>
-                <a href="<?php echo BASE_URL; ?>supplier/login.php" class="top-link top-bar-hide-laptop"><i class="fas fa-store"></i> <span>Supplier Portal</span></a>
-                <span class="top-bar-divider top-bar-hide-laptop"></span>
-                <?php endif; ?>
                 <a href="<?php echo BASE_URL; ?>track-order.php" class="top-link top-bar-track-link"><i class="fas fa-truck"></i> <span>Track Order</span></a>
                 <span class="top-bar-divider top-bar-hide-tablet"></span>
                 <a href="<?php echo BASE_URL; ?>contact.php" class="top-link top-bar-hide-tablet"><i class="fas fa-headset"></i> <span>Help</span></a>
@@ -649,21 +645,13 @@ if ($isCurrentHomePage):
                         <i class="fas fa-home"></i>
                         <span>Home</span>
                     </a>
-                    <a href="<?php echo BASE_URL; ?>shop.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'shop' ? 'active' : ''; ?>">
-                        <i class="fas fa-store"></i>
-                        <span>Shop</span>
-                    </a>
                     <a href="<?php echo BASE_URL; ?>about.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'about' ? 'active' : ''; ?>">
                         <i class="fas fa-info-circle" style="color:#B37812;"></i>
                         <span>About Us</span>
                     </a>
-                    <a href="<?php echo BASE_URL; ?>contact.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'contact' ? 'active' : ''; ?>">
-                        <i class="fas fa-envelope" style="color:#B37812;"></i>
-                        <span>Contact Us</span>
-                    </a>
-                    <a href="<?php echo BASE_URL; ?>faq.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'faq' ? 'active' : ''; ?>">
-                        <i class="fas fa-question-circle" style="color:#B37812;"></i>
-                        <span>FAQ</span>
+                    <a href="<?php echo BASE_URL; ?>shop.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'shop' ? 'active' : ''; ?>">
+                        <i class="fas fa-store"></i>
+                        <span>Shop</span>
                     </a>
                     <?php if (function_exists('is_feature_rfq_enabled') ? is_feature_rfq_enabled() : true): ?>
                     <a href="<?php echo BASE_URL; ?>rfq.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'rfq' ? 'active' : ''; ?>">
@@ -677,12 +665,14 @@ if ($isCurrentHomePage):
                         <span>Become a Supplier</span>
                     </a>
                     <?php endif; ?>
-                    <?php if (function_exists('is_feature_supplier_portal_enabled') ? is_feature_supplier_portal_enabled() : true): ?>
-                    <a href="<?php echo BASE_URL; ?>supplier/login.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'supplier' ? 'active' : ''; ?>">
-                        <i class="fas fa-warehouse"></i>
-                        <span>Supplier Portal</span>
+                    <a href="<?php echo BASE_URL; ?>faq.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'faq' ? 'active' : ''; ?>">
+                        <i class="fas fa-question-circle" style="color:#B37812;"></i>
+                        <span>FAQ</span>
                     </a>
-                    <?php endif; ?>
+                    <a href="<?php echo BASE_URL; ?>contact.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'contact' ? 'active' : ''; ?>">
+                        <i class="fas fa-envelope" style="color:#B37812;"></i>
+                        <span>Contact Us</span>
+                    </a>
                     <a href="<?php echo BASE_URL; ?>track-order.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'track-order' ? 'active' : ''; ?>">
                         <i class="fas fa-truck"></i>
                         <span>Track Order</span>

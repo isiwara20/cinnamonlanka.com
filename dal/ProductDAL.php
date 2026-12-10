@@ -85,6 +85,32 @@ class ProductDAL {
         return $stmt->fetchAll();
     }
 
+    /**
+     * Get top-selling active products from the past 30 days for Homepage "Popular Picks".
+     * Falls back seamlessly to recent/featured active products when past-month sales have fewer than $limit items.
+     */
+    public function getTopSellingLastMonth(int $limit = 8): array {
+        $sql = "SELECT p.*, c.name AS category_name, COALESCE(sales.qty_30d, 0) AS qty_30d
+                FROM " . $this->table . " p
+                LEFT JOIN categories c ON p.category_id = c.id
+                LEFT JOIN (
+                    SELECT oi.product_id, SUM(oi.quantity) AS qty_30d
+                    FROM order_items oi
+                    JOIN orders o ON o.id = oi.order_id
+                    WHERE o.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+                      AND o.order_status NOT IN ('cancelled', 'refunded')
+                    GROUP BY oi.product_id
+                ) sales ON sales.product_id = p.id
+                WHERE p.status = 'active'
+                  AND (p.approval_status IS NULL OR p.approval_status IN ('approved', 'active', ''))
+                ORDER BY (sales.qty_30d > 0) DESC, sales.qty_30d DESC, p.featured DESC, p.sort_order ASC, p.created_at DESC
+                LIMIT :limit";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
     public function getRelated($categoryId, $excludeId, $limit = 6) {
         $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.category_id = :category_id AND p.id != :exclude_id AND p.status = 'active' ORDER BY RAND() LIMIT :limit");
         $stmt->bindParam(':category_id', $categoryId, PDO::PARAM_INT);

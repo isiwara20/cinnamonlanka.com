@@ -97,51 +97,90 @@ switch ($action) {
 
         $ok = $courierDAL->uploadReceipt($orderId, $supplierId, $courierCompany, $trackingNumber, $shipmentDate, $packageWeight, $receiptPath, $notes);
         if ($ok) {
-            // Update tracking and advance status
             $orderDAL->updateShippingTracking($orderId, $trackingNumber, $courierCompany);
-            $orderDAL->updateOrderStatus($orderId, 'shipped');
-
-            // Dispatch email to customer with Tracking ID and Courier Provider name
-            $order = $orderDAL->getById($orderId);
-            $customerEmail = !empty($order['email']) ? $order['email'] : '';
-            $customerName = !empty($order['full_name']) ? $order['full_name'] : 'Valued Customer';
-            $orderNumber = !empty($order['order_number']) ? $order['order_number'] : (string)$orderId;
-
-            if ($customerEmail !== '') {
-                require_once __DIR__ . '/../services/MailService.php';
-                $mailService = new MailService();
-                $mailService->sendOrderDispatchedEmail(
-                    $customerEmail,
-                    $customerName,
-                    $orderNumber,
-                    $courierCompany,
-                    $trackingNumber,
-                    $notes,
-                    $shipmentDate
-                );
-            }
-
-            // Also send SMS if phone exists
-            if (!empty($order['phone'])) {
-                require_once __DIR__ . '/../helpers/sms.php';
-                ezymart_sms_notify_order_status(
-                    $order['phone'],
-                    $orderNumber,
-                    'shipped',
-                    $trackingNumber,
-                    $courierCompany
-                );
-            }
 
             $_SESSION['supplier_flash'] = [
-                'type' => 'success', 
-                'message' => "Courier receipt uploaded! Order marked as Shipped. Tracking ID #{$trackingNumber} ({$courierCompany}) has been emailed to {$customerEmail}."
+                'type' => 'success',
+                'message' => "Courier waybill #{$trackingNumber} ({$courierCompany}) uploaded! Send this parcel directly to the Cinnamon Lanka Hub for inspection and customer dispatch."
             ];
         } else {
             $_SESSION['supplier_flash'] = ['type' => 'error', 'message' => 'Could not link courier receipt to order. Ensure this order belongs to your store.'];
         }
 
         header('Location: ' . BASE_URL . "supplier/order-detail.php?id=$orderId");
+        exit;
+        break;
+
+    case 'calculate_checkout_rate':
+        header('Content-Type: application/json; charset=utf-8');
+        require_once __DIR__ . '/../services/CourierApiService.php';
+        require_once __DIR__ . '/../dal/CartDAL.php';
+
+        $country = strtoupper(trim((string)($_REQUEST['country'] ?? 'LK'))) ?: 'LK';
+        $city = trim((string)($_REQUEST['city'] ?? ''));
+        $postal = trim((string)($_REQUEST['postal'] ?? ''));
+        $provider = trim((string)($_REQUEST['provider'] ?? ''));
+        $subtotal = (float)($_REQUEST['subtotal'] ?? 0);
+        $weightKg = (float)($_REQUEST['weight_kg'] ?? 0);
+
+        if ($weightKg <= 0 && !empty($_SESSION['user_id'])) {
+            try {
+                $cartDAL = new CartDAL();
+                $weightKg = CourierApiService::estimateCartWeightKg($cartDAL->getByUser($_SESSION['user_id']));
+            } catch (\Throwable $e) {
+                $weightKg = 1.0;
+            }
+        }
+        if ($weightKg <= 0) {
+            $weightKg = 1.0;
+        }
+
+        try {
+            $svc = new CourierApiService();
+            $result = $svc->calculateShippingRates($country, $subtotal, $weightKg, $city, $postal, $provider !== '' ? $provider : null);
+            echo json_encode(array_merge(['success' => true], $result));
+        } catch (\Throwable $e) {
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+        }
+        exit;
+        break;
+
+    case 'live_track':
+        header('Content-Type: application/json; charset=utf-8');
+        require_once __DIR__ . '/../services/CourierApiService.php';
+
+        $orderId = (int)($_REQUEST['order_id'] ?? 0);
+        $orderNumber = trim((string)($_REQUEST['order_number'] ?? ''));
+        $trackingNumber = trim((string)($_REQUEST['tracking_number'] ?? ''));
+        $carrierName = trim((string)($_REQUEST['carrier'] ?? ''));
+
+        $order = null;
+        if ($orderId > 0) {
+            $order = $orderDAL->getById($orderId);
+        } elseif ($orderNumber !== '') {
+            $order = $orderDAL->getByOrderNumber($orderNumber);
+        }
+
+        // Authorization: allow logged-in admin, order owner, or public tracking search by exact order_number
+        if ($order && empty($_SESSION['is_admin']) && $orderId > 0 && (int)($order['user_id'] ?? 0) !== (int)($_SESSION['user_id'] ?? -1)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Unauthorized tracking request.']);
+            exit;
+        }
+
+        if ($order) {
+            if ($trackingNumber === '') {
+                $trackingNumber = (string)($order['tracking_id'] ?? $order['courier_tracking_number'] ?? '');
+            }
+            if ($carrierName === '') {
+                $carrierName = (string)($order['courier_company'] ?? '');
+            }
+        }
+
+        $history = $order ? $courierDAL->getStatusHistory((int)$order['id']) : [];
+        $svc = new CourierApiService();
+        $trackData = $svc->trackShipment($carrierName, $trackingNumber, $history, $order ?: null);
+        echo json_encode($trackData);
         exit;
         break;
 
@@ -154,9 +193,14 @@ switch ($action) {
         $adminId = (int)($_SESSION['user_id'] ?? 1);
         $orderId = (int)($_POST['order_id'] ?? 0);
         $newStatus = trim($_POST['order_status'] ?? 'shipped');
+        $courierOverride = trim($_POST['courier_company'] ?? '');
+        $trackingOverride = trim($_POST['tracking_id'] ?? '');
         $notes = trim($_POST['notes'] ?? '');
 
         try {
+            if ($courierOverride !== '' && $trackingOverride !== '') {
+                $orderDAL->updateShippingTracking($orderId, $trackingOverride, $courierOverride);
+            }
             $ok = $courierDAL->adminVerifyReceipt($orderId, $adminId, $newStatus, $notes);
             if ($ok) {
                 $order = $orderDAL->getById($orderId);
@@ -188,7 +232,7 @@ switch ($action) {
                         );
                     }
                 }
-                $_SESSION['admin_flash'] = ['type' => 'success', 'message' => "Order #$orderId shipment verified and status updated to " . strtoupper($newStatus) . ". Tracking details emailed to customer."];
+                $_SESSION['admin_flash'] = ['type' => 'success', 'message' => "Order #$orderId updated to " . strtoupper(str_replace('_', ' ', $newStatus)) . "."];
             } else {
                 $_SESSION['admin_flash'] = ['type' => 'error', 'message' => 'Could not verify receipt.'];
             }

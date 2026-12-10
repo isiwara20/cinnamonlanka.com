@@ -29,7 +29,7 @@ if (empty($token)) {
         $supplier = $supplierDAL->getByEmail($resetRecord['email']);
         if (!$supplier) {
             $resetError = $resetError ?: 'No supplier account found associated with this reset link.';
-        } elseif (($supplier['status'] ?? '') !== 'verified') {
+        } elseif (!in_array(strtolower(trim((string)($supplier['status'] ?? ''))), ['verified', 'approved', 'active'], true)) {
             $resetError = $resetError ?: 'Password reset is only permitted for verified suppliers approved by Admin. Your application is not yet approved.';
         } else {
             $tokenValid = true;

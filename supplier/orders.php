@@ -70,16 +70,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $newStatus,
                 'supplier',
                 $supplierId,
-                'Supplier fulfillment status update'
+                'Supplier fulfillment update (Hub-bound)'
             );
-
-            // Dispatch customer email & SMS for ALL 12 statuses
-            lumak_dispatch_order_status_notifications($orderId, $newStatus);
 
             header('Content-Type: application/json');
             echo json_encode([
                 'success' => true,
-                'message' => 'Order status updated to ' . $validStatuses[$newStatus]['label'] . '. Notification email sent to customer.'
+                'message' => 'Order status updated to ' . $validStatuses[$newStatus]['label'] . '.'
             ]);
             exit;
         }
@@ -316,7 +313,7 @@ body.dark-theme .btn-print-label:hover {
             <thead>
                 <tr>
                     <th>Order ID</th>
-                    <th>Customer</th>
+                    <th>Dispatch To</th>
                     <th>Items</th>
                     <th>Total</th>
                     <th>Payment</th>
@@ -335,8 +332,6 @@ body.dark-theme .btn-print-label:hover {
                             ? (float)$o['supplier_net_total']
                             : ($itemsTotal * 0.965));
                     $itemCount = (int)($o['item_count'] ?? 1);
-                    $customerName = !empty($o['full_name']) ? $o['full_name'] : (!empty($o['shipping_name']) ? $o['shipping_name'] : ($o['user_name'] ?? 'Customer'));
-                    $customerPhone = !empty($o['phone']) ? $o['phone'] : ($o['shipping_phone'] ?? '');
                     $paymentStatus = strtolower((string)($o['payment_status'] ?? 'pending'));
                     $orderStatus = strtolower((string)($o['order_status'] ?? $o['status'] ?? 'pending'));
                     $orderDate = !empty($o['created_at']) ? date('M d, Y', strtotime($o['created_at'])) : '—';
@@ -350,21 +345,19 @@ body.dark-theme .btn-print-label:hover {
                         </a>
                         <?php if ($hasReceipt): ?>
                             <div style="font-size:10.5px; color:#16a34a; margin-top:2px;" title="Courier Receipt Uploaded">
-                                <i class="fas fa-check-circle"></i> Waybill Filed
+                                <i class="fas fa-check-circle"></i> Hub Waybill Filed
                             </div>
                         <?php else: ?>
-                            <div style="font-size:10.5px; color:#ea580c; margin-top:2px;" title="Action Required: Upload Courier Receipt">
-                                <i class="fas fa-exclamation-circle"></i> Receipt Missing
+                            <div style="font-size:10.5px; color:#ea580c; margin-top:2px;" title="Action Required: Courier Items to Cinnamon Lanka">
+                                <i class="fas fa-exclamation-circle"></i> Courier to Hub Required
                             </div>
                         <?php endif; ?>
                     </td>
 
-                    <!-- 2. Customer -->
+                    <!-- 2. Dispatch Hub (Customer details kept private) -->
                     <td>
-                        <strong style="font-size:12.5px; display:block; color:#1E1510;"><?php echo htmlspecialchars($customerName); ?></strong>
-                        <?php if ($customerPhone !== ''): ?>
-                            <small style="color:#64748b; font-size:11px;"><?php echo htmlspecialchars($customerPhone); ?></small>
-                        <?php endif; ?>
+                        <strong style="font-size:12.5px; display:block; color:#1E1510;"><i class="fas fa-warehouse" style="color:var(--cl-gold); margin-right:4px;"></i> Cinnamon Lanka Hub</strong>
+                        <small style="color:#64748b; font-size:11px;">For QC &amp; customer dispatch</small>
                     </td>
 
                     <!-- 3. Items -->
@@ -407,12 +400,9 @@ body.dark-theme .btn-print-label:hover {
 
                     <!-- 8. Actions -->
                     <td style="text-align:right; white-space:nowrap;">
-                        <a href="order-detail.php?id=<?php echo $orderId; ?>" class="btn-view-order" title="View Order Details">
+                        <a href="order-detail.php?id=<?php echo $orderId; ?>" class="btn-view-order" title="View Order & Courier to Hub">
                             <i class="fas fa-eye"></i> View
                         </a>
-                        <button type="button" class="btn-print-label" onclick="printLabel(<?php echo $orderId; ?>)" title="Print Shipping Label">
-                            <i class="fas fa-print"></i> Label
-                        </button>
                         <?php if (!$hasReceipt): ?>
                             <a href="order-detail.php?id=<?php echo $orderId; ?>#courierUpload" class="btn-gold" style="font-size:11px; padding:5px 8px; margin-left:4px;" title="Upload Courier Waybill">
                                 <i class="fas fa-upload"></i>

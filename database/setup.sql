@@ -459,6 +459,15 @@ INSERT INTO subcategories (category_id, name, slug, status) VALUES
 (6, 'Herbal Care Gift Pack', 'herbal-care-gift-pack', 'active')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
+-- Featured Cinnamon Products
+INSERT INTO products (category_id, name, slug, description, price, original_price, stock, author, status, featured, sort_order) VALUES
+(1, 'Alba Grade Pure Ceylon Cinnamon Quills (100g)', 'alba-grade-ceylon-cinnamon-quills-100g', 'The highest prize grade of Ceylon Cinnamon. Slender pencil-thin quills with smooth golden-brown layers, delicate sweet taste, and exceptionally low coumarin levels.', 1850.00, 2200.00, 50, 'Cinnamon Lanka', 'active', 1, 1),
+(1, 'C5 Special Ceylon Cinnamon Sticks (250g)', 'c5-special-ceylon-cinnamon-sticks-250g', 'Premium export-grade C5 Special cinnamon quills grown and hand-rolled in Batapola, Sri Lanka. Highly aromatic and ideal for culinary and daily wellness use.', 2400.00, 2800.00, 75, 'Cinnamon Lanka', 'active', 1, 2),
+(2, 'Pure Organic Ceylon Cinnamon Powder (200g)', 'pure-organic-ceylon-cinnamon-powder-200g', '100% pure authentic Ceylon cinnamon finely ground from freshly harvested bark. Free from cassia, artificial colors, and chemical additives.', 1250.00, 1500.00, 120, 'Cinnamon Lanka', 'active', 1, 3),
+(3, 'Pure Ceylon Cinnamon Bark Essential Oil (15ml)', 'pure-ceylon-cinnamon-bark-essential-oil-15ml', 'Concentrated steam-distilled essential oil from true Ceylon cinnamon bark. Powerful natural aroma, warm spicy notes, and therapeutic grade quality.', 3500.00, 4000.00, 30, 'Cinnamon Lanka', 'active', 1, 4),
+(4, 'Ceylon Cinnamon Wellness Herbal Tea (25 Bags)', 'ceylon-cinnamon-wellness-herbal-tea-25-bags', 'Naturally caffeine-free herbal infusion crafted with pure Ceylon cinnamon. A soothing brew offering digestive and metabolism support.', 950.00, 1150.00, 80, 'Cinnamon Lanka', 'active', 1, 5),
+(6, 'Ceylon Cinnamon Connoisseur Gift Hamper', 'ceylon-cinnamon-connoisseur-gift-hamper', 'A luxury handcrafted gift box featuring Alba cinnamon quills, pure ground cinnamon, cinnamon leaf oil, and cinnamon wellness tea.', 5800.00, 6500.00, 25, 'Cinnamon Lanka', 'active', 1, 6)
+ON DUPLICATE KEY UPDATE name = VALUES(name);
 -- Featured Sample Products across all 6 Categories & 21 Subcategories
 INSERT INTO products (category_id, subcategory_id, name, slug, description, price, original_price, stock, image, author, status, featured, sort_order) VALUES
 (1, 1, 'Alba Grade Pure Ceylon Cinnamon Quills (100g)', 'alba-grade-ceylon-cinnamon-quills-100g', 'The highest prize grade of Ceylon Cinnamon. Slender pencil-thin quills with smooth golden-brown layers, delicate sweet taste, and exceptionally low coumarin levels.', 1850.00, 2200.00, 60, 'assets/uploads/products/sample_cinnamon_quills.png', 'Cinnamon Lanka', 'active', 1, 1),

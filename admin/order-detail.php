@@ -36,9 +36,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
     }
 
     $orderBefore = $orderDAL->getById($orderId);
-    if ($orderBefore && !empty($newPaymentStatus) && $newPaymentStatus !== ($orderBefore['payment_status'] ?? '')) {
-        $orderDAL->updatePaymentStatus($orderId, $newPaymentStatus);
-        lumak_send_payment_status_notification($orderId, $newPaymentStatus);
+    if ($orderBefore && !empty($newPaymentStatus)) {
+        $txRef = trim((string)($_POST['payment_transaction_ref'] ?? ''));
+        if ($newPaymentStatus === 'paid' && $txRef === '' && ($orderBefore['payment_status'] ?? '') !== 'paid') {
+            $_SESSION['admin_order_error'] = 'Please enter a valid bank transaction reference before confirming payment.';
+        } else {
+            $res = $orderDAL->updatePaymentStatusWithReference($orderId, $newPaymentStatus, $txRef);
+            if (empty($res['success'])) {
+                $_SESSION['admin_order_error'] = $res['message'];
+            } else {
+                $_SESSION['admin_order_success'] = $res['message'];
+                if ($newPaymentStatus !== ($orderBefore['payment_status'] ?? '')) {
+                    lumak_send_payment_status_notification($orderId, $newPaymentStatus);
+                }
+            }
+        }
     }
 
     header('Location: ' . BASE_URL . 'admin/order-detail.php?id=' . $orderId . ($fromParam ? '&from=' . urlencode($fromParam) : ''));
@@ -54,6 +66,9 @@ if (!$order) {
 
 $items = $orderDAL->getOrderItems($orderId);
 $adminName = $_SESSION['user_name'] ?? 'Admin';
+$adminOrderErr = $_SESSION['admin_order_error'] ?? '';
+$adminOrderSucc = $_SESSION['admin_order_success'] ?? '';
+unset($_SESSION['admin_order_error'], $_SESSION['admin_order_success']);
 
 // Set sidebar active state based on where we came from or order type
 if ($from === 'whatsapp' || $order['payment_method'] === 'whatsapp') {
@@ -133,10 +148,22 @@ if ($from === 'whatsapp' || $order['payment_method'] === 'whatsapp') {
                         <?php endif; ?>
                         <a href="<?php echo BASE_URL; ?>admin/invoice-download.php?order_id=<?php echo $order['id']; ?>" class="btn-invoice secondary" target="_blank"><i class="fas fa-file-pdf"></i> Download PDF</a>
                         <a href="<?php echo BASE_URL; ?>admin/invoice-preview.php?order_id=<?php echo $order['id']; ?>" class="btn-invoice secondary" target="_blank"><i class="fas fa-eye"></i> Preview</a>
+                        <button type="button" class="btn-print" style="background:#B37812;" onclick="printPackingSlip(<?php echo $order['id']; ?>)"><i class="fas fa-file-invoice"></i> Print Packing Slip</button>
                         <button class="btn-print" onclick="printLabel(<?php echo $order['id']; ?>)"><i class="fas fa-print"></i> Print Label</button>
                         <a href="<?php echo $backUrl; ?>" class="btn-secondary"><i class="fas fa-arrow-left"></i> <?php echo $backLabel; ?></a>
                     </div>
                 </div>
+
+                <?php if ($adminOrderErr): ?>
+                    <div style="background:#fee2e2; border:1px solid #fecaca; color:#991b1b; padding:12px 16px; border-radius:10px; margin-bottom:18px; font-size:13px;">
+                        <i class="fas fa-exclamation-circle"></i> <?php echo htmlspecialchars($adminOrderErr); ?>
+                    </div>
+                <?php endif; ?>
+                <?php if ($adminOrderSucc): ?>
+                    <div style="background:#dcfce7; border:1px solid #bbf7d0; color:#166534; padding:12px 16px; border-radius:10px; margin-bottom:18px; font-size:13px;">
+                        <i class="fas fa-check-circle"></i> <?php echo htmlspecialchars($adminOrderSucc); ?>
+                    </div>
+                <?php endif; ?>
 
                 <div class="order-detail-grid">
                     <!-- Left -->
@@ -212,13 +239,23 @@ if ($from === 'whatsapp' || $order['payment_method'] === 'whatsapp') {
                                 </div>
                                 <div class="order-info-row" style="align-items:center;">
                                     <span>Payment Status</span>
-                                    <select name="payment_status" onchange="this.form.submit()" style="padding:6px 12px; border:1.5px solid #e4e8f0; border-radius:8px; font-family:'Poppins',sans-serif; font-size:12px; font-weight:600; cursor:pointer; color:#0d1137; background:#f8f9fc;">
+                                    <select name="payment_status" id="adminDetailPaymentStatus" style="padding:6px 12px; border:1.5px solid #e4e8f0; border-radius:8px; font-family:'Poppins',sans-serif; font-size:12px; font-weight:600; cursor:pointer; color:#0d1137; background:#f8f9fc;">
                                         <option value="pending" <?php echo $order['payment_status']==='pending'?'selected':''; ?>>Pending</option>
                                         <option value="paid" <?php echo $order['payment_status']==='paid'?'selected':''; ?>>Paid</option>
                                         <option value="failed" <?php echo $order['payment_status']==='failed'?'selected':''; ?>>Failed</option>
                                     </select>
                                 </div>
+                                <div style="margin:10px 0 8px;">
+                                    <label style="display:block; font-size:11.5px; font-weight:600; color:#475569; margin-bottom:4px;">Bank Transaction Reference (required to mark Paid)</label>
+                                    <div style="display:flex; gap:6px;">
+                                        <input type="text" name="payment_transaction_ref" value="<?php echo htmlspecialchars($order['payment_transaction_ref'] ?? ''); ?>" placeholder="e.g. TXN-2026-99102" style="flex:1; padding:7px 10px; border:1.5px solid #e4e8f0; border-radius:8px; font-size:12px;">
+                                        <button type="submit" style="background:#059669; color:#fff; border:none; padding:7px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;">Save</button>
+                                    </div>
+                                </div>
                             </form>
+                            <?php if (!empty($order['payment_transaction_ref'])): ?>
+                            <div class="order-info-row"><span>Transaction Ref</span><strong style="font-family:monospace; color:#059669;"><?php echo htmlspecialchars($order['payment_transaction_ref']); ?></strong></div>
+                            <?php endif; ?>
                             <div class="order-info-row">
                                 <span>Payment Method</span>
                                 <strong><?php echo $order['payment_method'] === 'cod' ? 'Cash on Delivery' : 'Card Payment'; ?></strong>
@@ -234,6 +271,12 @@ if ($from === 'whatsapp' || $order['payment_method'] === 'whatsapp') {
                             <?php if (!empty($order['courier_company']) || !empty($order['tracking_id'])): ?>
                             <div class="order-info-row"><span>Courier</span><strong><?php echo htmlspecialchars($order['courier_company'] ?? '—'); ?></strong></div>
                             <div class="order-info-row"><span>Tracking ID</span><strong><?php echo htmlspecialchars($order['tracking_id'] ?? '—'); ?></strong></div>
+                            <div style="margin-top:10px;">
+                                <button type="button" onclick="loadAdminLiveTracking()" style="width:100%; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:8px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;">
+                                    <i class="fas fa-satellite-dish"></i> Check Live Courier Tracking Status
+                                </button>
+                                <div id="adminLiveTrackResult" style="margin-top:8px; font-size:12px; color:#334155;"></div>
+                            </div>
                             <?php endif; ?>
                         </div>
 
@@ -261,6 +304,35 @@ if ($from === 'whatsapp' || $order['payment_method'] === 'whatsapp') {
     <script>
     function printLabel(id) {
         window.open('<?php echo BASE_URL; ?>admin/print-label.php?id=' + id, '_blank', 'width=520,height=760');
+    }
+
+    function printPackingSlip(id) {
+        window.open('<?php echo BASE_URL; ?>admin/print-packing-slip.php?id=' + id, '_blank', 'width=840,height=920');
+    }
+
+    function loadAdminLiveTracking() {
+        var box = document.getElementById('adminLiveTrackResult');
+        if (!box) return;
+        box.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Querying carrier API...';
+        fetch('<?php echo BASE_URL; ?>controllers/CourierController.php?action=live_track&order_id=<?php echo (int)$order['id']; ?>')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (!data || !data.success) { box.textContent = 'Tracking lookup unavailable.'; return; }
+                var out = '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">'
+                    + '<strong>' + String(data.status || 'Processing').replace(/</g, '&lt;') + '</strong>'
+                    + (data.location ? ' (' + String(data.location).replace(/</g, '&lt;') + ')' : '');
+                if (data.carrier_url && data.tracking_number) {
+                    out += ' &bull; <a href="' + data.carrier_url + '" target="_blank" rel="noopener" style="color:#B37812;font-weight:600;">Carrier Site &rarr;</a>';
+                }
+                if (Array.isArray(data.events) && data.events.length) {
+                    out += '<ul style="margin:6px 0 0 16px;padding:0;">' + data.events.slice(0, 5).map(function(ev) {
+                        return '<li>' + String(ev.status || '').replace(/</g, '&lt;') + (ev.timestamp ? ' (' + String(ev.timestamp).replace(/</g, '&lt;') + ')' : '') + '</li>';
+                    }).join('') + '</ul>';
+                }
+                out += '</div>';
+                box.innerHTML = out;
+            })
+            .catch(function() { box.textContent = 'Tracking request failed.'; });
     }
 
     window.submitAdminOrderStatus = function(orderId, value, shipping) {
