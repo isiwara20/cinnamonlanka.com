@@ -176,6 +176,9 @@
                     <a href="<?php echo BASE_URL; ?>admin/shipping-settings.php" class="nav-item <?php echo ($currentPage ?? '') === 'shipping-settings' ? 'active' : ''; ?>">
                         <i class="fas fa-plane"></i><span>Shipping &amp; Courier API</span>
                     </a>
+                    <a href="<?php echo BASE_URL; ?>admin/courier-providers.php" class="nav-item <?php echo ($currentPage ?? '') === 'courier-providers' ? 'active' : ''; ?>">
+                        <i class="fas fa-truck"></i><span>Courier / Postal Providers</span>
+                    </a>
                     <a href="<?php echo BASE_URL; ?>admin/ordering-process.php" class="nav-item <?php echo ($currentPage ?? '') === 'ordering-process' ? 'active' : ''; ?>">
                         <i class="fas fa-clipboard-list"></i><span>Ordering Process</span>
                     </a>

@@ -49,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $suppliers = $supplierDAL->getAll('verified');
 $allSettlements = $settlementDAL->getAll();
+$unpaidInvoicesBySupplier = $settlementDAL->getUnpaidInvoicesGroupedBySupplier();
 
 $commRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultCommissionRate());
 $feeRateLabel = SettlementDAL::formatRateLabel($settlementDAL->getDefaultPaymentProcessingFeeRate());
@@ -242,6 +243,7 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
                                                     <?php echo strtoupper($statusVal); ?>
                                                 </span>
                                             </td>
+                                            <td style="padding:14px 18px; text-align:right;">
                                             <td style="padding:14px 18px; text-align:right; white-space:nowrap;">
                                                 <?php if ($statusVal !== 'paid'): ?>
                                                     <button onclick="openMarkPaidModal(<?php echo htmlspecialchars(json_encode($st)); ?>)" style="background:#059669; color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:12px; cursor:pointer; font-weight:600;">
@@ -249,9 +251,13 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
                                                     </button>
                                                 <?php else: ?>
                                                     <?php if (!empty($st['payment_receipt_path'])): ?>
+                                                        <a href="<?php echo BASE_URL . $st['payment_receipt_path']; ?>" target="_blank" style="color:var(--admin-btn-color, #B37812); font-size:12.5px; text-decoration:none; font-weight:600;">
+                                                            <i class="fas fa-file-pdf"></i> Bank Slip
                                                         <a href="<?php echo BASE_URL . $st['payment_receipt_path']; ?>" target="_blank" style="color:var(--admin-btn-color, #B37812); font-size:12px; text-decoration:none; font-weight:600; margin-right:8px;">
                                                             <i class="fas fa-file-pdf"></i> Slip
                                                         </a>
+                                                    <?php else: ?>
+                                                        <span style="color:#16a34a; font-size:12px; font-weight:600;">✓ Disbursed</span>
                                                     <?php endif; ?>
                                                     <button onclick="openEditPaymentModal(<?php echo htmlspecialchars(json_encode($st)); ?>)" style="background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:5px 10px; border-radius:6px; font-size:11.5px; cursor:pointer; font-weight:600;">
                                                         <i class="fas fa-edit"></i> Update
@@ -370,16 +376,24 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
                 <input type="hidden" name="action" value="record_payment">
                 <div style="margin-bottom:14px;">
                     <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Supplier <span style="color:#ef4444;">*</span></label>
-                    <select name="supplier_id" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+                    <select name="supplier_id" id="recordPaymentSupplier" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;" onchange="refreshRecordPaymentInvoices()">
                         <?php foreach ($suppliers as $s): ?>
                             <option value="<?php echo $s['id']; ?>" <?php echo $selectedSupplierId == $s['id'] ? 'selected' : ''; ?>><?php echo htmlspecialchars($s['business_name'] ?: $s['full_name']); ?> (<?php echo htmlspecialchars($s['supplier_code']); ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Supplier Invoice / Settlement Batch <span style="color:#ef4444;">*</span></label>
+                    <select name="settlement_id" id="recordPaymentInvoice" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;" onchange="onRecordPaymentInvoiceChange()">
+                        <option value="">— Select unpaid invoice —</option>
+                        <option value="0">Direct payment (no invoice)</option>
+                    </select>
+                    <p style="margin:6px 0 0; font-size:11.5px; color:#64748b;">Select the specific unpaid settlement invoice to clear, or choose Direct payment for an ad-hoc payout.</p>
+                </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
                     <div>
-                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Amount Paid (LKR) <span style="color:#ef4444;">*</span></label>
-                        <input type="number" step="0.01" min="1" name="amount" required placeholder="e.g. 25000.00" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Amount Paid (LKR)</label>
+                        <input type="number" step="0.01" min="0" name="amount" id="recordPaymentAmount" placeholder="Auto-filled from invoice" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
                     </div>
                     <div>
                         <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Payment Date</label>
@@ -491,6 +505,75 @@ $unsettled = $settlementDAL->getUnsettledSummary($selectedSupplierId);
         document.getElementById('editPaymentNotesInput').value = settle.notes || '';
         document.getElementById('editPaymentModal').style.display = 'flex';
     }
+
+    var unpaidInvoicesBySupplier = <?php echo json_encode($unpaidInvoicesBySupplier, JSON_UNESCAPED_UNICODE); ?>;
+
+    function refreshRecordPaymentInvoices() {
+        var supplierSelect = document.getElementById('recordPaymentSupplier');
+        var invoiceSelect = document.getElementById('recordPaymentInvoice');
+        var amountInput = document.getElementById('recordPaymentAmount');
+        if (!supplierSelect || !invoiceSelect) return;
+
+        var sid = String(supplierSelect.value || '');
+        var invoices = unpaidInvoicesBySupplier[sid] || unpaidInvoicesBySupplier[parseInt(sid, 10)] || [];
+
+        invoiceSelect.innerHTML = '';
+        var placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = '— Select unpaid invoice —';
+        invoiceSelect.appendChild(placeholder);
+
+        invoices.forEach(function(inv) {
+            var opt = document.createElement('option');
+            opt.value = String(inv.id);
+            var num = inv.settlement_number || ('SETTLE-' + String(inv.id).padStart(5, '0'));
+            var net = Number(inv.net_payable || 0);
+            var period = '';
+            if (inv.period_start && inv.period_end) {
+                period = ' · ' + inv.period_start + ' → ' + inv.period_end;
+            }
+            opt.textContent = num + ' — LKR ' + net.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + period;
+            opt.setAttribute('data-amount', String(net));
+            invoiceSelect.appendChild(opt);
+        });
+
+        var direct = document.createElement('option');
+        direct.value = '0';
+        direct.textContent = 'Direct payment (no invoice)';
+        invoiceSelect.appendChild(direct);
+
+        if (amountInput) {
+            amountInput.value = '';
+            amountInput.readOnly = false;
+        }
+    }
+
+    function onRecordPaymentInvoiceChange() {
+        var invoiceSelect = document.getElementById('recordPaymentInvoice');
+        var amountInput = document.getElementById('recordPaymentAmount');
+        if (!invoiceSelect || !amountInput) return;
+        var selected = invoiceSelect.options[invoiceSelect.selectedIndex];
+        var sid = invoiceSelect.value;
+        if (sid && sid !== '0' && selected) {
+            var amt = selected.getAttribute('data-amount') || '';
+            amountInput.value = amt;
+            amountInput.readOnly = true;
+        } else {
+            amountInput.readOnly = false;
+            if (sid === '0') amountInput.focus();
+        }
+    }
+
+    // Prefill invoice list when opening the modal
+    (function() {
+        var openBtn = document.querySelector('[onclick*="recordPaymentModal"]');
+        if (openBtn) {
+            openBtn.addEventListener('click', function() {
+                setTimeout(refreshRecordPaymentInvoices, 0);
+            });
+        }
+        refreshRecordPaymentInvoices();
+    })();
     </script>
 </body>
 </html>

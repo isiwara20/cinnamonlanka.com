@@ -46,10 +46,10 @@ try {
 
 $categoryIconBarConfig = [
     ['name' => 'Ceylon Cinnamon', 'short' => 'Ceylon Cinnamon', 'icon' => 'fa-leaf', 'keywords' => ['ceylon-cinnamon', 'cinnamon', 'quill', 'quills', 'powder']],
-    ['name' => 'Ceylon Tea', 'short' => 'Ceylon Tea', 'icon' => 'fa-mug-hot', 'keywords' => ['ceylon-tea', 'tea', 'black tea', 'green tea', 'flavored tea', 'herbal tea']],
+    ['name' => 'Herbal & Natural Food', 'short' => 'Herbal Food', 'icon' => 'fa-seedling', 'keywords' => ['herbal-natural-food', 'herbal & natural food', 'natural food', 'herbal natural']],
     ['name' => 'Ceylon Spices', 'short' => 'Ceylon Spices', 'icon' => 'fa-pepper-hot', 'keywords' => ['ceylon-spices', 'spice', 'spices', 'pepper', 'cloves', 'cardamom', 'nutmeg']],
     ['name' => 'Dehydrated Food', 'short' => 'Dehydrated Food', 'icon' => 'fa-sun', 'keywords' => ['dehydrated-food', 'dehydrated', 'fruit', 'coconut', 'vegetables', 'herbs']],
-    ['name' => 'Herbal Care', 'short' => 'Herbal Care', 'icon' => 'fa-spa', 'keywords' => ['herbal-care', 'herbal', 'soaps', 'skin care', 'oil', 'oils']],
+    ['name' => 'Herbal Care', 'short' => 'Herbal Care', 'icon' => 'fa-spa', 'keywords' => ['herbal-care', 'herbal care', 'soaps', 'skin care', 'oil', 'oils']],
     ['name' => 'Gift Packs & Hampers', 'short' => 'Gift Packs', 'icon' => 'fa-gift', 'keywords' => ['gift-packs-hampers', 'gift', 'packs', 'hampers']],
 ];
 
@@ -82,6 +82,7 @@ if (!function_exists('resolve_category_icon')) {
 
 try {
     $productDAL = new ProductDAL();
+    $featuredProducts = $productDAL->getLatest(8);
     $featuredProducts = $productDAL->getTopSellingLastMonth(8);
 } catch (Exception $e) {}
 

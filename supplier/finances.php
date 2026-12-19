@@ -4,6 +4,7 @@
  * Strictly implements SRS Addendum Section 9.3:
  * Supplier Net Payable = Eligible Transaction Amount - Marketplace Commission (1%) - Payment Processing Fee (2.5%) - Other Authorized Adjustments
  */
+$pageTitle = 'Finances & Payouts';
 $pageTitle = 'Earnings & Payouts';
 $currentPage = 'finances';
 require_once __DIR__ . '/partials/supplier-header.php';
@@ -141,9 +142,11 @@ $fixedFeeSuffix = $fixedFeeVal > 0 ? ' + LKR ' . number_format($fixedFeeVal, 2) 
     </div>
 </div>
 
+<!-- SETTLEMENT PAYOUT HISTORY -->
 <!-- PAYMENTS RECEIVED FROM CINNAMON LANKA -->
 <div class="supplier-card" style="margin-bottom:28px;">
     <h4 style="font-size:16px; font-weight:700; color:#1E1510; margin-bottom:16px; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
+        <i class="fas fa-history" style="color:var(--cl-gold); margin-right:8px;"></i> Settlement Batch Payout History
         <i class="fas fa-history" style="color:var(--cl-gold); margin-right:8px;"></i> Cinnamon Lanka Payments &amp; Payout Statements
     </h4>
 

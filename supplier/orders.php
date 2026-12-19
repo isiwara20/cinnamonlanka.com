@@ -10,6 +10,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../dal/OrderDAL.php';
 require_once __DIR__ . '/../dal/CourierDAL.php';
 require_once __DIR__ . '/../helpers/order_notifications.php';
+require_once __DIR__ . '/../helpers/store.php';
 
 if (empty($_SESSION['supplier_id'])) {
     header('Location: ' . BASE_URL . 'supplier/login.php');
@@ -25,7 +26,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $action = $_POST['action'] ?? '';
     $orderId = (int)($_POST['order_id'] ?? 0);
 
-    // Verify order contains items belonging to this supplier
+    // Verify order contains items belonging to this supplier and is a Sri Lanka delivery
     $orderItems = $orderDAL->getOrderItems($orderId);
     $ownsOrder = false;
     foreach ($orderItems as $it) {
@@ -33,6 +34,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $ownsOrder = true;
             break;
         }
+    }
+    $orderForGate = $orderDAL->getById($orderId);
+    if ($ownsOrder && $orderForGate && !store_is_sri_lanka_country($orderForGate['shipping_country'] ?? 'LK')) {
+        $ownsOrder = false;
     }
 
     if ($action === 'update_payment' && $ownsOrder) {
@@ -282,7 +287,7 @@ body.dark-theme .btn-print-label:hover {
 <div class="page-header" style="margin-bottom:20px;">
     <div>
         <h1 class="page-title" style="font-size:22px; font-weight:700; color:#1E1510; margin:0 0 4px 0;">Orders</h1>
-        <p class="page-subtitle" style="font-size:13px; color:#64748b; margin:0;">Manage customer orders</p>
+        <p class="page-subtitle" style="font-size:13px; color:#64748b; margin:0;">Sri Lanka deliveries for your products — international orders are handled in the Admin Portal</p>
     </div>
 </div>
 
@@ -375,22 +380,23 @@ body.dark-theme .btn-print-label:hover {
 
                     <!-- 5. Payment -->
                     <td>
-                        <select class="payment-status-select" onchange="updatePaymentStatus(<?php echo $orderId; ?>, this.value)">
-                            <option value="pending" <?php echo $paymentStatus === 'pending' ? 'selected' : ''; ?>>Pending</option>
-                            <option value="paid" <?php echo $paymentStatus === 'paid' ? 'selected' : ''; ?>>Paid</option>
-                            <option value="failed" <?php echo $paymentStatus === 'failed' ? 'selected' : ''; ?>>Failed</option>
-                        </select>
+                        <?php
+                        $payColors = ['paid' => ['#dcfce7', '#166534'], 'failed' => ['#fee2e2', '#991b1b'], 'pending' => ['#fef3c7', '#b45309']];
+                        $payColor = $payColors[$paymentStatus] ?? $payColors['pending'];
+                        ?>
+                        <span style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; background:<?php echo $payColor[0]; ?>; color:<?php echo $payColor[1]; ?>;">
+                            <?php echo strtoupper($paymentStatus); ?>
+                        </span>
                     </td>
 
                     <!-- 6. Status -->
                     <td>
-                        <select class="order-status-select" data-prev-status="<?php echo htmlspecialchars($orderStatus); ?>" onchange="updateOrderStatus(this, <?php echo $orderId; ?>)">
-                            <?php foreach (lumak_order_statuses() as $stKey => $stCfg): ?>
-                                <option value="<?php echo $stKey; ?>" <?php echo $orderStatus === $stKey ? 'selected' : ''; ?>>
-                                    <?php echo htmlspecialchars($stCfg['label']); ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+                        <?php
+                        $stCfg = lumak_order_statuses()[$orderStatus] ?? ['label' => ucfirst(str_replace('_', ' ', $orderStatus)), 'badge_bg' => '#f1f5f9', 'badge_color' => '#475569'];
+                        ?>
+                        <span style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; background:<?php echo htmlspecialchars($stCfg['badge_bg']); ?>; color:<?php echo htmlspecialchars($stCfg['badge_color']); ?>;">
+                            <?php echo htmlspecialchars($stCfg['label']); ?>
+                        </span>
                     </td>
 
                     <!-- 7. Date -->

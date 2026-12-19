@@ -115,6 +115,9 @@ $firstFive = array_slice($navCategories, 0, 5);
             <a href="<?php echo BASE_URL; ?>" class="cat-link <?php echo ($activeNav ?? '') === 'home' ? 'active' : ''; ?>">Home</a>
             <a href="<?php echo BASE_URL; ?>about.php" class="cat-link <?php echo ($activeNav ?? '') === 'about' ? 'active' : ''; ?>">About Us</a>
             <a href="<?php echo BASE_URL; ?>shop.php" class="cat-link <?php echo ($activeNav ?? '') === 'shop' ? 'active' : ''; ?>">Shop</a>
+            <a href="<?php echo BASE_URL; ?>about.php" class="cat-link <?php echo ($activeNav ?? '') === 'about' ? 'active' : ''; ?>">About Us</a>
+            <a href="<?php echo BASE_URL; ?>contact.php" class="cat-link <?php echo ($activeNav ?? '') === 'contact' ? 'active' : ''; ?>">Contact Us</a>
+            <a href="<?php echo BASE_URL; ?>faq.php" class="cat-link <?php echo ($activeNav ?? '') === 'faq' ? 'active' : ''; ?>">FAQ</a>
             <?php if (function_exists('is_feature_rfq_enabled') ? is_feature_rfq_enabled() : true): ?>
             <a href="<?php echo BASE_URL; ?>rfq.php" class="cat-link <?php echo ($activeNav ?? '') === 'rfq' ? 'active' : ''; ?>"><i class="fas fa-file-contract" style="color:#B37812;"></i> <span>Wholesale RFQ</span></a>
             <?php endif; ?>

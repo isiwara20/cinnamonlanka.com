@@ -14,6 +14,7 @@ require_once __DIR__ . '/partials/supplier-header.php';
 require_once __DIR__ . '/../dal/OrderDAL.php';
 require_once __DIR__ . '/../dal/CourierDAL.php';
 require_once __DIR__ . '/../dal/SettlementDAL.php';
+require_once __DIR__ . '/../dal/CourierProviderDAL.php';
 require_once __DIR__ . '/../helpers/order_notifications.php';
 
 $supplierId = (int)$_SESSION['supplier_id'];
@@ -41,6 +42,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['update_order_
         } else {
             $oldStatus = $curOrder['order_status'] ?? 'pending';
             $orderDAL->updateOrderStatus($orderId, $newStatus);
+            $courierDAL->logStatusHistory($orderId, $oldStatus, $newStatus, 'supplier', $supplierId, 'Supplier order detail status update');
+            lumak_dispatch_order_status_notifications($orderId, $newStatus);
             $courierDAL->logStatusHistory($orderId, $oldStatus, $newStatus, 'supplier', $supplierId, 'Supplier order detail hub update');
             $_SESSION['supplier_flash'] = [
                 'type' => 'success',
@@ -59,6 +62,17 @@ if (!$order) {
     exit;
 }
 
+// International orders are fulfilled via Admin Portal — suppliers only handle Sri Lanka deliveries
+require_once __DIR__ . '/../helpers/store.php';
+if (!store_is_sri_lanka_country($order['shipping_country'] ?? 'LK')) {
+    $_SESSION['supplier_flash'] = [
+        'type' => 'error',
+        'message' => 'International orders are managed in the Admin Portal. Only Sri Lanka deliveries appear in your supplier orders.',
+    ];
+    header('Location: orders.php');
+    exit;
+}
+
 $items = $orderDAL->getOrderItems($orderId);
 // Filter only items belonging to this supplier
 $supplierItems = array_filter($items, fn($it) => (int)($it['supplier_id'] ?? 0) === $supplierId);
@@ -74,6 +88,13 @@ if (empty($supplierItems)) {
 
 // Order status trail
 $history = $courierDAL->getStatusHistory($orderId);
+
+$courierProviders = [];
+try {
+    $courierProviders = (new CourierProviderDAL())->getActive();
+} catch (Throwable $e) {
+    $courierProviders = [];
+}
 
 // Calculate supplier breakdown
 $supplierGross = 0;
@@ -125,6 +146,12 @@ foreach ($supplierItems as $item) {
         </p>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" onclick="printPackingSlip(<?php echo $orderId; ?>)" class="btn-gold" style="background:#1E1510; border-color:#1E1510;">
+            <i class="fas fa-file-invoice"></i> Print Packing Slip
+        </button>
+        <button type="button" onclick="printShippingLabel(<?php echo $orderId; ?>)" class="btn-gold" style="background:#B37812; border-color:#B37812;">
+            <i class="fas fa-print"></i> Shipping Label
+        </button>
         <span style="display:inline-flex; align-items:center; gap:6px; background:#FAF6EE; border:1px solid #ead7b7; color:#96600A; padding:8px 14px; border-radius:8px; font-size:12px; font-weight:600;">
             <i class="fas fa-warehouse"></i> Courier Items to Cinnamon Lanka Hub
         </span>
@@ -214,9 +241,11 @@ foreach ($supplierItems as $item) {
         <!-- COURIER RECEIPT UPLOAD SECTION -->
         <div id="courierUpload" style="background:#fff; border-radius:12px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,0.06); border-top:4px solid var(--cl-gold);">
             <h4 style="font-size:16px; font-weight:700; color:#1E1510; margin-bottom:8px;">
+                <i class="fas fa-file-invoice" style="color:var(--cl-gold); margin-right:8px;"></i> Mandatory Courier Waybill / Receipt Upload
                 <i class="fas fa-file-invoice" style="color:var(--cl-gold); margin-right:8px;"></i> Courier Waybill / Receipt Upload (Send to Cinnamon Lanka Hub)
             </h4>
             <p style="font-size:13px; color:#64748b; margin-bottom:20px;">
+                As mandated by Cinnamon Lanka marketplace export policy, order status cannot advance to <strong>"Shipped"</strong> without an official courier receipt or consignment note.
                 Package the ordered items securely and courier them directly to the Cinnamon Lanka Receiving &amp; Inspection Hub. Upload your courier receipt/waybill below so our team can receive, inspect, attach official packing slips/labels, and dispatch to the customer.
             </p>
 
@@ -247,14 +276,20 @@ foreach ($supplierItems as $item) {
                         <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Courier / Postal Provider <span style="color:#ef4444;">*</span></label>
                         <select name="courier_company" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
                             <option value="">Select Carrier</option>
-                            <option value="DHL Express" <?php echo ($order['courier_company'] ?? '') === 'DHL Express' ? 'selected' : ''; ?>>DHL Express Worldwide</option>
-                            <option value="FedEx" <?php echo ($order['courier_company'] ?? '') === 'FedEx' ? 'selected' : ''; ?>>FedEx International</option>
-                            <option value="Aramex" <?php echo ($order['courier_company'] ?? '') === 'Aramex' ? 'selected' : ''; ?>>Aramex Global</option>
-                            <option value="Sri Lanka Post EMS" <?php echo ($order['courier_company'] ?? '') === 'Sri Lanka Post EMS' ? 'selected' : ''; ?>>Sri Lanka Post (EMS / Air Mail)</option>
-                            <option value="UPS" <?php echo ($order['courier_company'] ?? '') === 'UPS' ? 'selected' : ''; ?>>UPS Worldwide</option>
-                            <option value="Pronto / Domestic" <?php echo ($order['courier_company'] ?? '') === 'Pronto / Domestic' ? 'selected' : ''; ?>>Pronto / Domestic Courier</option>
-                            <option value="Certis Lanka" <?php echo ($order['courier_company'] ?? '') === 'Certis Lanka' ? 'selected' : ''; ?>>Certis Lanka Courier</option>
-                            <option value="Other" <?php echo ($order['courier_company'] ?? '') === 'Other' ? 'selected' : ''; ?>>Other International Carrier</option>
+                            <?php
+                            $selectedCourier = (string)($order['courier_company'] ?? '');
+                            $matchedProvider = false;
+                            foreach ($courierProviders as $provider):
+                                $pname = (string)($provider['name'] ?? '');
+                                if ($pname === '') continue;
+                                $isSelected = ($selectedCourier === $pname);
+                                if ($isSelected) $matchedProvider = true;
+                            ?>
+                            <option value="<?php echo htmlspecialchars($pname); ?>" <?php echo $isSelected ? 'selected' : ''; ?>><?php echo htmlspecialchars($pname); ?></option>
+                            <?php endforeach; ?>
+                            <?php if ($selectedCourier !== '' && !$matchedProvider): ?>
+                            <option value="<?php echo htmlspecialchars($selectedCourier); ?>" selected><?php echo htmlspecialchars($selectedCourier); ?></option>
+                            <?php endif; ?>
                         </select>
                     </div>
                     <div>
@@ -285,14 +320,16 @@ foreach ($supplierItems as $item) {
                 </div>
 
                 <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; margin-bottom:18px; display:flex; align-items:center; gap:10px;">
+                    <i class="fas fa-paper-plane" style="color:var(--cl-gold); font-size:16px;"></i>
                     <i class="fas fa-shield-alt" style="color:var(--cl-gold); font-size:16px;"></i>
                     <span style="font-size:12.5px; color:#475569;">
+                        <strong>Automatic Customer Notification:</strong> The courier provider name and tracking ID will be automatically dispatched via email to the customer upon submission.
                         <strong>Cinnamon Lanka Hub Inspection:</strong> Once received and inspected at our hub, Cinnamon Lanka prints the customer packing slip and shipping label and handles final dispatch.
                     </span>
                 </div>
 
                 <button type="submit" class="btn-gold" style="width:100%; justify-content:center; padding:12px; font-size:14px;">
-                    <i class="fas fa-upload"></i> <?php echo !empty($order['courier_receipt_path']) ? 'Update Hub Courier Waybill' : 'Submit Hub Courier Receipt & Tracking ID'; ?>
+                    <i class="fas fa-upload"></i> <?php echo !empty($order['courier_receipt_path']) ? 'Submit Hub Courier Receipt & Tracking ID' : 'Update Hub Courier Waybill'; ?>
                 </button>
             </form>
         </div>
@@ -300,18 +337,31 @@ foreach ($supplierItems as $item) {
 
     <!-- RIGHT COLUMN: HUB DISPATCH DESTINATION & STATUS HISTORY -->
     <div>
+        <?php $hubDispatch = store_hub_dispatch(); ?>
         <!-- CINNAMON LANKA HUB DESTINATION CARD (Customer details kept confidential) -->
         <div style="background:#fff; border-radius:12px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,0.06); margin-bottom:24px; border-top:3px solid var(--cl-gold);">
             <h4 style="font-size:15px; font-weight:700; color:#1E1510; margin-bottom:16px; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
                 <i class="fas fa-warehouse" style="color:var(--cl-gold); margin-right:8px;"></i> Dispatch Destination (Cinnamon Lanka Hub)
             </h4>
             <div style="font-size:13.5px; line-height:1.65; color:#334155;">
-                <div style="font-weight:700; font-size:14px; color:#1E1510;"><?php echo htmlspecialchars(SITE_NAME); ?> — Receiving &amp; QC Desk</div>
-                <div><?php echo htmlspecialchars(function_exists('store_address') ? store_address() : STORE_LOCATION); ?></div>
-                <div style="font-weight:600; color:var(--cl-gold); margin-top:4px;">Sri Lanka</div>
+                <div style="font-weight:700; font-size:14px; color:#1E1510;"><?php echo htmlspecialchars($hubDispatch['name']); ?></div>
+                <?php if ($hubDispatch['address'] !== ''): ?>
+                <div><?php echo nl2br(htmlspecialchars($hubDispatch['address'])); ?></div>
+                <?php endif; ?>
+                <div>
+                    <?php
+                    $hubLocality = trim($hubDispatch['city'] . ($hubDispatch['postal'] !== '' ? ' ' . $hubDispatch['postal'] : ''));
+                    echo htmlspecialchars($hubLocality);
+                    ?>
+                </div>
+                <div style="font-weight:600; color:var(--cl-gold); margin-top:4px;"><?php echo htmlspecialchars($hubDispatch['country']); ?></div>
                 <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #e2e8f0; font-size:12.5px; color:#64748b;">
-                    <div><i class="fas fa-phone"></i> <?php echo htmlspecialchars(function_exists('store_phone_1') ? store_phone_1() : STORE_PHONE_1); ?></div>
-                    <div><i class="fas fa-envelope"></i> <?php echo htmlspecialchars(function_exists('store_email') ? store_email() : STORE_EMAIL); ?></div>
+                    <?php if ($hubDispatch['phone'] !== ''): ?>
+                    <div><i class="fas fa-phone"></i> <?php echo htmlspecialchars($hubDispatch['phone']); ?></div>
+                    <?php endif; ?>
+                    <?php if ($hubDispatch['email'] !== ''): ?>
+                    <div><i class="fas fa-envelope"></i> <?php echo htmlspecialchars($hubDispatch['email']); ?></div>
+                    <?php endif; ?>
                 </div>
                 <div style="margin-top:12px; background:#FAF6EE; border:1px solid #ead7b7; border-radius:8px; padding:10px 12px; font-size:12px; color:#78350f;">
                     <i class="fas fa-user-shield" style="margin-right:4px;"></i> Customer contact details are kept confidential. Label your parcel with Order <strong>#<?php echo htmlspecialchars($order['order_number']); ?></strong> and send to Cinnamon Lanka Hub.

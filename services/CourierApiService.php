@@ -95,32 +95,57 @@ class CourierApiService
         $cfg = $this->getConfig();
         $countryCode = strtoupper(trim($countryCode ?: ShippingRatesDAL::SRI_LANKA_CODE));
         $weightKg = max(0.5, round($weightKg, 2));
+        $apiEnabled = !empty($cfg['enabled']);
         $providerKey = $overrideProvider ? self::detectProviderKey($overrideProvider, $cfg['provider']) : $cfg['provider'];
-        $providerLabel = self::PROVIDERS[$providerKey] ?? 'DHL Express';
+        $providerLabel = $apiEnabled
+            ? (self::PROVIDERS[$providerKey] ?? 'DHL Express')
+            : 'Store Shipping';
 
+        // Country-specific rates from Admin "Domestic Sri Lanka & Fallback Zone Rates"
         $baseStoreFee = $this->shippingDAL->calculateFee($countryCode, $subtotal);
+        $isDomestic = ($countryCode === ShippingRatesDAL::SRI_LANKA_CODE);
 
-        // Try live Carrier Rating API when API credentials are configured and shipping internationally or API explicitly active
-        $liveQuotes = null;
+        $quotes = [[
+            'code'    => 'standard',
+            'label'   => 'Economy Shipping',
+            'carrier' => $isDomestic ? 'Cinnamon Lanka Domestic' : 'Cinnamon Lanka Shipping',
+            'fee'     => $baseStoreFee,
+            'eta'     => $isDomestic ? '1 - 3 business days' : '5 - 12 business days',
+        ]];
         $source = 'carrier_rate_table';
 
-        if ($cfg['enabled'] && $cfg['api_key'] !== '' && $cfg['api_secret'] !== '' && $countryCode !== ShippingRatesDAL::SRI_LANKA_CODE) {
-            $liveQuotes = $this->fetchLiveRatesFromCarrier($cfg, $providerKey, $countryCode, $destCity, $destPostal, $weightKg);
+        // Optional courier API / express options when enabled in Admin
+        if ($apiEnabled) {
+            $liveQuotes = null;
+            if ($cfg['api_key'] !== '' && $cfg['api_secret'] !== '' && !$isDomestic) {
+                $liveQuotes = $this->fetchLiveRatesFromCarrier($cfg, $providerKey, $countryCode, $destCity, $destPostal, $weightKg);
+            }
+
             if (!empty($liveQuotes)) {
                 $source = 'live_api';
+                foreach (array_values($liveQuotes) as $idx => $lq) {
+                    $lq['code'] = $idx === 0 ? 'express' : ('express_' . ($idx + 1));
+                    $quotes[] = $lq;
+                }
+            } else {
+                $expressOnly = $this->buildExpressFallbackQuotes(
+                    $countryCode,
+                    $weightKg,
+                    $baseStoreFee,
+                    $providerKey,
+                    $providerLabel
+                );
+                $quotes = array_merge($quotes, $expressOnly);
             }
         }
 
-        if (empty($liveQuotes)) {
-            $liveQuotes = $this->buildFallbackQuotes($countryCode, $subtotal, $weightKg, $baseStoreFee, $providerKey, $providerLabel);
-        }
-
         return [
-            'provider'       => $providerKey,
+            'provider'       => $apiEnabled ? $providerKey : 'store',
             'provider_label' => $providerLabel,
             'source'         => $source,
             'weight_kg'      => $weightKg,
-            'quotes'         => $liveQuotes,
+            'api_enabled'    => $apiEnabled,
+            'quotes'         => $quotes,
         ];
     }
 
@@ -158,36 +183,27 @@ class CourierApiService
         ];
     }
 
-    private function buildFallbackQuotes(
+    /**
+     * Express / courier-API fallback options only (Economy Shipping is always added separately from zone rates).
+     */
+    private function buildExpressFallbackQuotes(
         string $countryCode,
-        float $subtotal,
         float $weightKg,
         int $baseStoreFee,
         string $providerKey,
         string $providerLabel
     ): array {
         if ($countryCode === ShippingRatesDAL::SRI_LANKA_CODE) {
-            $standardFee = $baseStoreFee;
-            $expressFee = max(550, (int)round(($standardFee > 0 ? $standardFee : 350) + (300 * max(0, $weightKg - 0.5))));
-            return [
-                [
-                    'code'    => 'standard',
-                    'label'   => 'Standard Islandwide Delivery',
-                    'carrier' => 'Cinnamon Lanka Domestic Express',
-                    'fee'     => $standardFee,
-                    'eta'     => '1 - 3 business days',
-                ],
-                [
-                    'code'    => 'express',
-                    'label'   => $providerLabel . ' Priority Courier',
-                    'carrier' => $providerLabel,
-                    'fee'     => $expressFee,
-                    'eta'     => 'Next business day',
-                ],
-            ];
+            $expressFee = max(550, (int)round(($baseStoreFee > 0 ? $baseStoreFee : 350) + (300 * max(0, $weightKg - 0.5))));
+            return [[
+                'code'    => 'express',
+                'label'   => $providerLabel . ' Priority Courier',
+                'carrier' => $providerLabel,
+                'fee'     => $expressFee,
+                'eta'     => 'Next business day',
+            ]];
         }
 
-        // International shipping: compute weight-adjusted carrier rate card on top of configured country base rate
         $extraHalfKg = max(0, (int)ceil(($weightKg - 1.0) / 0.5));
         $standardIntl = $baseStoreFee + ($extraHalfKg * 1250);
         $expressMultiplier = match ($providerKey) {
@@ -199,22 +215,13 @@ class CourierApiService
         };
         $expressIntl = (int)round(($standardIntl * $expressMultiplier) / 50) * 50;
 
-        return [
-            [
-                'code'    => 'standard',
-                'label'   => $providerLabel . ' Economy Export',
-                'carrier' => $providerLabel,
-                'fee'     => $standardIntl,
-                'eta'     => '5 - 9 business days',
-            ],
-            [
-                'code'    => 'express',
-                'label'   => $providerLabel . ' Express Air',
-                'carrier' => $providerLabel,
-                'fee'     => $expressIntl,
-                'eta'     => '2 - 4 business days',
-            ],
-        ];
+        return [[
+            'code'    => 'express',
+            'label'   => $providerLabel . ' Express Air',
+            'carrier' => $providerLabel,
+            'fee'     => $expressIntl,
+            'eta'     => '2 - 4 business days',
+        ]];
     }
 
     private function fetchLiveRatesFromCarrier(

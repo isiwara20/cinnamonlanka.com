@@ -1,7 +1,16 @@
 <?php
 /**
+ * Supplier Portal - Wholesale B2B Request for Quotation (RFQ)
  * Supplier Portal - Wholesale RFQs are managed exclusively in the Admin Portal.
  */
+$pageTitle = 'Wholesale RFQ Requests';
+$currentPage = 'rfq';
+require_once __DIR__ . '/partials/supplier-header.php';
+require_once __DIR__ . '/../dal/RfqDAL.php';
+
+$supplierId = (int)$_SESSION['supplier_id'];
+$rfqDAL = new RfqDAL();
+$rfqs = $rfqDAL->getBySupplier($supplierId);
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }

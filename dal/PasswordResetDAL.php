@@ -33,7 +33,7 @@ class PasswordResetDAL {
     public function createToken($email, $token, $expiresAt = null) {
         $email = trim((string)$email);
         // Invalidate old tokens for this email (case-insensitive)
-        $stmt = $this->db->prepare("UPDATE " . $this->table . " SET used = 1 WHERE LOWER(TRIM(email)) = LOWER(:email) AND used = 0");
+        $stmt = $this->conn->prepare("UPDATE " . $this->table . " SET used = 1 WHERE LOWER(TRIM(email)) = LOWER(:email) AND used = 0");
         $stmt->execute([':email' => $email]);
 
         // Use database clock for expiry so findValidToken's NOW() check is never affected by PHP/MySQL timezone mismatch

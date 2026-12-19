@@ -653,6 +653,7 @@ require_once __DIR__ . '/views/partials/header.php';
                         <p>
                             <strong>Payment:</strong> <?php echo $order['payment_method'] === 'cod' ? 'Cash on Delivery' : 'Card Payment'; ?><br>
                             <strong>Status:</strong> <?php echo ucfirst($order['payment_status']); ?><br>
+                            <strong>Total:</strong> LKR <?php echo number_format($order['total'], 0); ?>
                             <strong>Total:</strong> LKR <?php echo number_format($order['total'], 0); ?><br>
                             <?php if (!empty($order['courier_company']) || !empty($order['tracking_id'])): ?>
                             <strong>Courier:</strong> <?php echo htmlspecialchars($order['courier_company'] ?? 'Courier'); ?><br>
