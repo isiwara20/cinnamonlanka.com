@@ -16,9 +16,9 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] && (!isset($_SESSION
     try {
         if (!class_exists('CartDAL')) { require_once __DIR__ . '/../../dal/CartDAL.php'; }
         $headerCartDAL = new CartDAL();
-        $headerCartCount = $headerCartDAL->getCount($_SESSION['user_id']);
         $headerCartItems = $headerCartDAL->getByUser($_SESSION['user_id']);
         foreach ($headerCartItems as $hItem) {
+            $headerCartCount += (int)($hItem['quantity'] ?? 1);
             $headerCartTotal += $hItem['price'] * $hItem['quantity'];
         }
     } catch (Exception $e) {}
@@ -383,18 +383,19 @@ if ($isCurrentHomePage):
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/style.css?v=<?php echo filemtime(__DIR__ . '/../../assets/css/style.css'); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"></noscript>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
     <script src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.12/dist/turbo.min.js" defer></script>
 </head>
 <body<?php echo !empty($bodyClass) ? ' class="' . htmlspecialchars($bodyClass) . '"' : ''; ?>>
     <?php if ($isCurrentHomePage): ?>
-    <!-- Formal First-Visit Brand Preloader (Home Page Only) -->
+    <!-- Formal First-Visit Brand Preloader (Non-Blocking & Skipped on Repeat Visits) -->
     <div id="site-preloader" class="site-preloader" aria-hidden="true">
         <div class="preloader-content">
             <div class="preloader-logo-wrap">
                 <div class="preloader-spinner-ring"></div>
                 <div class="preloader-spinner-ring-outer"></div>
-                <img src="<?php echo asset_image_url('assets/images/logo.png'); ?>" alt="<?php echo htmlspecialchars(store_display_name()); ?>" class="preloader-logo" width="68" height="68">
+                <img src="<?php echo asset_image_url('assets/images/logo.png'); ?>" alt="<?php echo htmlspecialchars(store_display_name()); ?>" class="preloader-logo" width="68" height="68" fetchpriority="high" decoding="sync">
             </div>
             <div class="preloader-brand">
                 <span class="preloader-brand-title"><?php echo htmlspecialchars(strtoupper(store_display_name())); ?></span>
@@ -409,29 +410,26 @@ if ($isCurrentHomePage):
     (function() {
         var p = document.getElementById('site-preloader');
         if (!p) return;
-        if (window.__turboNavigating) {
+        var seenIntro = false;
+        try { seenIntro = sessionStorage.getItem('cl_seen_intro') === '1'; } catch (e) {}
+        if (window.__turboNavigating || seenIntro) {
             p.style.display = 'none';
             if (p.parentNode) p.parentNode.removeChild(p);
             return;
         }
-        var start = Date.now();
-        var minMs = 700;
-        var maxMs = 2400;
+        try { sessionStorage.setItem('cl_seen_intro', '1'); } catch (e) {}
+        var maxMs = 650;
         function closePreloader() {
             if (!p || p.classList.contains('fade-out')) return;
-            var elapsed = Date.now() - start;
-            var wait = Math.max(0, minMs - elapsed);
+            p.classList.add('fade-out');
             setTimeout(function() {
-                p.classList.add('fade-out');
-                setTimeout(function() {
-                    if (p && p.parentNode) p.parentNode.removeChild(p);
-                }, 650);
-            }, wait);
+                if (p && p.parentNode) p.parentNode.removeChild(p);
+            }, 350);
         }
-        if (document.readyState === 'complete') {
+        if (document.readyState !== 'loading') {
             closePreloader();
         } else {
-            window.addEventListener('load', closePreloader);
+            document.addEventListener('DOMContentLoaded', closePreloader, { once: true });
         }
         setTimeout(closePreloader, maxMs);
     })();

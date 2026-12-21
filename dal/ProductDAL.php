@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/schema_guard.php';
 
 class ProductDAL {
     private $conn;
@@ -12,15 +13,17 @@ class ProductDAL {
             throw new Exception("Database connection failed.");
         }
 
-        try {
-            $this->conn->exec("ALTER TABLE products ADD COLUMN sort_order INT DEFAULT 0 AFTER featured");
-        } catch (\Exception $e) {}
-        try {
-            $this->conn->exec("ALTER TABLE products ADD COLUMN cost_price DECIMAL(10,2) NULL AFTER original_price");
-        } catch (\Exception $e) {}
+        ezymart_schema_once('product_schema_v3', function () {
+            try {
+                $this->conn->exec("ALTER TABLE products ADD COLUMN sort_order INT DEFAULT 0 AFTER featured");
+            } catch (\Exception $e) {}
+            try {
+                $this->conn->exec("ALTER TABLE products ADD COLUMN cost_price DECIMAL(10,2) NULL AFTER original_price");
+            } catch (\Exception $e) {}
 
-        require_once __DIR__ . '/../helpers/catalog_sync.php';
-        ezymart_ensure_sample_products_v2($this->conn);
+            require_once __DIR__ . '/../helpers/catalog_sync.php';
+            ezymart_ensure_sample_products_v2($this->conn);
+        });
     }
 
     public function getAll() {

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/schema_guard.php';
 
 class OrderDAL {
     private $conn;
@@ -11,46 +12,48 @@ class OrderDAL {
             throw new Exception("Database connection failed.");
         }
 
-        $this->conn->exec("CREATE TABLE IF NOT EXISTS orders (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            order_number VARCHAR(50) NOT NULL UNIQUE,
-            user_id INT NOT NULL,
-            full_name VARCHAR(100) NOT NULL,
-            email VARCHAR(150) NULL,
-            phone VARCHAR(20) NOT NULL,
-            district VARCHAR(50) NOT NULL,
-            city VARCHAR(100) NOT NULL,
-            postal_code VARCHAR(10) NULL,
-            address_1 VARCHAR(255) NOT NULL,
-            address_2 VARCHAR(255) NULL,
-            notes TEXT NULL,
-            subtotal DECIMAL(10,2) NOT NULL,
-            discount DECIMAL(10,2) DEFAULT 0,
-            delivery_fee DECIMAL(10,2) DEFAULT 0,
-            total DECIMAL(10,2) NOT NULL,
-            coupon_code VARCHAR(50) NULL,
-            delivery_method VARCHAR(20) DEFAULT 'standard',
-            payment_method VARCHAR(20) DEFAULT 'cod',
-            payment_status ENUM('pending', 'paid', 'failed') DEFAULT 'pending',
-            order_status ENUM('pending', 'receipt_uploaded', 'awaiting_admin_verification', 'processing', 'shipped', 'in_transit', 'delivered', 'completed', 'cancelled', 'refund_requested', 'refunded', 'disputed') DEFAULT 'pending',
-            points_earned INT DEFAULT 0,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        ezymart_schema_once('order_schema_v1', function () {
+            $this->conn->exec("CREATE TABLE IF NOT EXISTS orders (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                order_number VARCHAR(50) NOT NULL UNIQUE,
+                user_id INT NOT NULL,
+                full_name VARCHAR(100) NOT NULL,
+                email VARCHAR(150) NULL,
+                phone VARCHAR(20) NOT NULL,
+                district VARCHAR(50) NOT NULL,
+                city VARCHAR(100) NOT NULL,
+                postal_code VARCHAR(10) NULL,
+                address_1 VARCHAR(255) NOT NULL,
+                address_2 VARCHAR(255) NULL,
+                notes TEXT NULL,
+                subtotal DECIMAL(10,2) NOT NULL,
+                discount DECIMAL(10,2) DEFAULT 0,
+                delivery_fee DECIMAL(10,2) DEFAULT 0,
+                total DECIMAL(10,2) NOT NULL,
+                coupon_code VARCHAR(50) NULL,
+                delivery_method VARCHAR(20) DEFAULT 'standard',
+                payment_method VARCHAR(20) DEFAULT 'cod',
+                payment_status ENUM('pending', 'paid', 'failed') DEFAULT 'pending',
+                order_status ENUM('pending', 'receipt_uploaded', 'awaiting_admin_verification', 'processing', 'shipped', 'in_transit', 'delivered', 'completed', 'cancelled', 'refund_requested', 'refunded', 'disputed') DEFAULT 'pending',
+                points_earned INT DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        $this->conn->exec("CREATE TABLE IF NOT EXISTS order_items (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            order_id INT NOT NULL,
-            product_id INT NOT NULL,
-            product_name VARCHAR(255) NOT NULL,
-            price DECIMAL(10,2) NOT NULL,
-            quantity INT NOT NULL,
-            total DECIMAL(10,2) NOT NULL,
-            FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            $this->conn->exec("CREATE TABLE IF NOT EXISTS order_items (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                order_id INT NOT NULL,
+                product_id INT NOT NULL,
+                product_name VARCHAR(255) NOT NULL,
+                price DECIMAL(10,2) NOT NULL,
+                quantity INT NOT NULL,
+                total DECIMAL(10,2) NOT NULL,
+                FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        $this->ensureSchema();
+            $this->ensureSchema();
+        });
     }
 
     /**

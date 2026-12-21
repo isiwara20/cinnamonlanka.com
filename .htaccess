@@ -1,3 +1,18 @@
+# Default index and security: prevent directory listing
+DirectoryIndex index.php index.html
+Options -Indexes
+
+# Block direct HTTP access to database dumps, logs, and config/meta files
+<FilesMatch "\.(sql|log|bak|ini|sh|env)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
 # Enable Gzip Compression
 <IfModule mod_deflate.c>
     AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml application/xml text/xml application/x-font-woff application/x-font-woff2 font/woff2
@@ -56,12 +71,7 @@ FileETag None
     Header set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
-# Prevent directory listing
-Options -Indexes
-DirectoryIndex index.php index.html
-
 # Rewrite rules
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /cinnamonlanka.com/
 </IfModule>

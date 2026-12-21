@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/schema_guard.php';
 
 class CartDAL {
     private $conn;
@@ -12,27 +13,29 @@ class CartDAL {
             throw new Exception("Database connection failed.");
         }
 
-        $this->conn->exec("CREATE TABLE IF NOT EXISTS cart (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            user_id INT NOT NULL,
-            product_id INT NOT NULL,
-            variation_id INT NOT NULL DEFAULT 0,
-            quantity INT NOT NULL DEFAULT 1,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE KEY unique_cart_item (user_id, product_id, variation_id),
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-            FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        ezymart_schema_once('cart_schema_v1', function () {
+            $this->conn->exec("CREATE TABLE IF NOT EXISTS cart (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                product_id INT NOT NULL,
+                variation_id INT NOT NULL DEFAULT 0,
+                quantity INT NOT NULL DEFAULT 1,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY unique_cart_item (user_id, product_id, variation_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        try {
-            $this->conn->exec("ALTER TABLE cart ADD COLUMN variation_id INT NOT NULL DEFAULT 0");
-        } catch (Exception $e) {}
-        try {
-            $this->conn->exec('ALTER TABLE cart DROP INDEX unique_cart_item');
-        } catch (Exception $e) {}
-        try {
-            $this->conn->exec('ALTER TABLE cart ADD UNIQUE KEY unique_cart_item (user_id, product_id, variation_id)');
-        } catch (Exception $e) {}
+            try {
+                $this->conn->exec("ALTER TABLE cart ADD COLUMN variation_id INT NOT NULL DEFAULT 0");
+            } catch (Exception $e) {}
+            try {
+                $this->conn->exec('ALTER TABLE cart DROP INDEX unique_cart_item');
+            } catch (Exception $e) {}
+            try {
+                $this->conn->exec('ALTER TABLE cart ADD UNIQUE KEY unique_cart_item (user_id, product_id, variation_id)');
+            } catch (Exception $e) {}
+        });
     }
 
     public function getByUser($userId) {

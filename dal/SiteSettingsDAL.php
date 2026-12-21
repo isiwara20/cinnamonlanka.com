@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/schema_guard.php';
 
 class SiteSettingsDAL {
     private $conn;
@@ -15,6 +16,11 @@ class SiteSettingsDAL {
 
     private function ensureLoaded() {
         if (self::$cache === null) {
+            $cached = ezymart_cache_get('site_settings_all', 120);
+            if (is_array($cached)) {
+                self::$cache = $cached;
+                return;
+            }
             self::$cache = [];
             try {
                 $stmt = $this->conn->query("SELECT setting_key, value FROM site_settings");
@@ -22,6 +28,7 @@ class SiteSettingsDAL {
                     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                         self::$cache[$row['setting_key']] = $row['value'];
                     }
+                    ezymart_cache_set('site_settings_all', self::$cache);
                 }
             } catch (Throwable $t) {}
         }
@@ -35,6 +42,7 @@ class SiteSettingsDAL {
     public function set($key, $value) {
         $this->ensureLoaded();
         self::$cache[$key] = $value;
+        ezymart_cache_delete('site_settings_all');
         $stmt = $this->conn->prepare("INSERT INTO site_settings (setting_key, value) VALUES (:key, :value) ON DUPLICATE KEY UPDATE value = :value2");
         return $stmt->execute([':key' => $key, ':value' => $value, ':value2' => $value]);
     }
@@ -46,5 +54,6 @@ class SiteSettingsDAL {
 
     public static function clearCache() {
         self::$cache = null;
+        ezymart_cache_delete('site_settings_all');
     }
 }

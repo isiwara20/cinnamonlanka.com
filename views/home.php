@@ -1489,7 +1489,7 @@ try {
                     ?>
                         <video class="banner-autoplay-video" 
                                src="<?php echo htmlspecialchars($finalVidUrl); ?>" 
-                               autoplay muted loop playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5" preload="auto">
+                               autoplay muted loop playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5" preload="<?php echo $idx === 0 ? 'metadata' : 'none'; ?>">
                         </video>
                     <?php endif; ?>
                 <?php else: ?>

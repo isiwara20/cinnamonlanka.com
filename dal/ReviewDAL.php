@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/schema_guard.php';
 
 class ReviewDAL {
     private $conn;
@@ -12,20 +13,22 @@ class ReviewDAL {
             throw new Exception("Database connection failed.");
         }
 
-        $this->conn->exec("CREATE TABLE IF NOT EXISTS reviews (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            product_id INT NOT NULL,
-            user_id INT NOT NULL,
-            user_name VARCHAR(100) NOT NULL,
-            rating INT NOT NULL DEFAULT 5,
-            comment TEXT NOT NULL,
-            status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        ezymart_schema_once('review_schema_v2', function () {
+            $this->conn->exec("CREATE TABLE IF NOT EXISTS reviews (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                product_id INT NOT NULL,
+                user_id INT NOT NULL,
+                user_name VARCHAR(100) NOT NULL,
+                rating INT NOT NULL DEFAULT 5,
+                comment TEXT NOT NULL,
+                status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-        $this->ensureSchema();
+            $this->ensureSchema();
+        });
     }
 
     private function ensureSchema(): void {

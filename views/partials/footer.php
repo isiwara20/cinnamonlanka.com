@@ -894,9 +894,8 @@
     <?php
     $seasonalThemeSetting = store_setting('seasonal_animation_theme', 'none');
     $seasonalIntensitySetting = store_setting('seasonal_animation_intensity', 'medium');
-    ?>
-    <script src="<?php echo BASE_URL; ?>assets/js/seasonal-effects.js"></script>
-    <?php if ($seasonalThemeSetting !== 'none'): ?>
+    if ($seasonalThemeSetting !== 'none'): ?>
+    <script src="<?php echo BASE_URL; ?>assets/js/seasonal-effects.js" defer></script>
     <script>
     (function() {
         function startSeasonalEffects() {

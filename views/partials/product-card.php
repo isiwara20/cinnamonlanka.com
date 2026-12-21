@@ -37,7 +37,7 @@ $imageUrl = !empty($prod['image']) ? media_image_url($prod['image']) : '';
     <div class="ez-product-card__media">
         <a href="<?php echo htmlspecialchars($productUrl); ?>" class="ez-product-card__image-link" aria-label="<?php echo htmlspecialchars($prod['name'] ?? ''); ?>">
             <?php if ($imageUrl): ?>
-            <img src="<?php echo htmlspecialchars($imageUrl); ?>" alt="<?php echo htmlspecialchars($prod['name'] ?? ''); ?>" class="ez-product-card__image" loading="lazy">
+            <img src="<?php echo htmlspecialchars($imageUrl); ?>" alt="<?php echo htmlspecialchars($prod['name'] ?? ''); ?>" class="ez-product-card__image" loading="lazy" decoding="async">
             <?php else: ?>
             <span class="ez-product-card__placeholder" aria-hidden="true"><i class="fas fa-pump-soap"></i></span>
             <?php endif; ?>
