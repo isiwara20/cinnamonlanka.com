@@ -97,45 +97,9 @@ switch ($action) {
 
         $ok = $courierDAL->uploadReceipt($orderId, $supplierId, $courierCompany, $trackingNumber, $shipmentDate, $packageWeight, $receiptPath, $notes);
         if ($ok) {
-            // Update tracking and advance status
             $orderDAL->updateShippingTracking($orderId, $trackingNumber, $courierCompany);
-            $orderDAL->updateOrderStatus($orderId, 'shipped');
-
-            // Dispatch email to customer with Tracking ID and Courier Provider name
-            $order = $orderDAL->getById($orderId);
-            $customerEmail = !empty($order['email']) ? $order['email'] : '';
-            $customerName = !empty($order['full_name']) ? $order['full_name'] : 'Valued Customer';
-            $orderNumber = !empty($order['order_number']) ? $order['order_number'] : (string)$orderId;
-
-            if ($customerEmail !== '') {
-                require_once __DIR__ . '/../services/MailService.php';
-                $mailService = new MailService();
-                $mailService->sendOrderDispatchedEmail(
-                    $customerEmail,
-                    $customerName,
-                    $orderNumber,
-                    $courierCompany,
-                    $trackingNumber,
-                    $notes,
-                    $shipmentDate
-                );
-            }
-
-            // Also send SMS if phone exists
-            if (!empty($order['phone'])) {
-                require_once __DIR__ . '/../helpers/sms.php';
-                ezymart_sms_notify_order_status(
-                    $order['phone'],
-                    $orderNumber,
-                    'shipped',
-                    $trackingNumber,
-                    $courierCompany
-                );
-            }
 
             $_SESSION['supplier_flash'] = [
-                'type' => 'success', 
-                'message' => "Courier receipt uploaded! Order marked as Shipped. Tracking ID #{$trackingNumber} ({$courierCompany}) has been emailed to {$customerEmail}."
                 'type' => 'success',
                 'message' => "Courier waybill #{$trackingNumber} ({$courierCompany}) uploaded! Send this parcel directly to the Cinnamon Lanka Hub for inspection and customer dispatch."
             ];
@@ -268,7 +232,6 @@ switch ($action) {
                         );
                     }
                 }
-                $_SESSION['admin_flash'] = ['type' => 'success', 'message' => "Order #$orderId shipment verified and status updated to " . strtoupper($newStatus) . ". Tracking details emailed to customer."];
                 $_SESSION['admin_flash'] = ['type' => 'success', 'message' => "Order #$orderId updated to " . strtoupper(str_replace('_', ' ', $newStatus)) . "."];
             } else {
                 $_SESSION['admin_flash'] = ['type' => 'error', 'message' => 'Could not verify receipt.'];

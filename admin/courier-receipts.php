@@ -161,7 +161,6 @@ $pendingWithoutReceipt = (int)$pendingStmt->fetch()['cnt'];
                                                     <?php echo ucfirst(str_replace('_', ' ', $st)); ?>
                                                 </span>
                                             </td>
-                                            <td style="padding:14px 18px; text-align:right;">
                                             <td style="padding:14px 18px; text-align:right; white-space:nowrap;">
                                                 <a href="print-packing-slip.php?id=<?php echo (int)$o['id']; ?>" target="_blank" style="background:#1E1510; color:#fff; padding:6px 10px; border-radius:6px; font-size:11.5px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:4px; margin-right:4px;" title="Print Packing Slip">
                                                     <i class="fas fa-file-invoice"></i> Slip
@@ -175,7 +174,6 @@ $pendingWithoutReceipt = (int)$pendingStmt->fetch()['cnt'];
                                                 </button>
                                                 <?php endif; ?>
                                                 <button onclick="openVerifyModal(<?php echo htmlspecialchars(json_encode($o)); ?>)" style="background:var(--admin-btn-color, #B37812); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:12px; cursor:pointer; font-weight:600;">
-                                                    <i class="fas fa-check-circle"></i> Verify / Update Status
                                                     <i class="fas fa-check-circle"></i> Inspect / Dispatch
                                                 </button>
                                             </td>
@@ -203,12 +201,8 @@ $pendingWithoutReceipt = (int)$pendingStmt->fetch()['cnt'];
                 <input type="hidden" name="order_id" id="verifyOrderId">
 
                 <div style="margin-bottom:16px;">
-                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Update Order Fulfillment Status</label>
                     <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Hub Inspection &amp; Customer Dispatch Status</label>
                     <select name="order_status" id="verifyStatus" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
-                        <option value="shipped">Shipped (Verified waybill handed to carrier)</option>
-                        <option value="in_transit">In Transit (International flight / customs transit)</option>
-                        <option value="delivered">Delivered (Customer receipt verified)</option>
                         <option value="processing">Received &amp; Inspected at Hub (Ready for Packing Slip &amp; Label)</option>
                         <option value="shipped">Dispatched to Customer (Attach Packing Slip &amp; Label)</option>
                         <option value="in_transit">In Transit to Customer</option>
@@ -279,10 +273,8 @@ $pendingWithoutReceipt = (int)$pendingStmt->fetch()['cnt'];
 
     function openVerifyModal(order) {
         document.getElementById('verifyOrderId').value = order.id;
-        document.getElementById('verifyModalTitle').innerText = 'Verify Shipment #' + order.order_number;
         document.getElementById('verifyModalTitle').innerText = 'Hub Inspection & Dispatch #' + order.order_number;
         var st = order.order_status || order.status || '';
-        document.getElementById('verifyStatus').value = (st === 'delivered' ? 'delivered' : 'shipped');
         document.getElementById('verifyStatus').value = ['processing', 'shipped', 'in_transit', 'delivered'].includes(st) ? st : 'processing';
         if (document.getElementById('verifyCourierCompany')) {
             document.getElementById('verifyCourierCompany').value = order.courier_company || '';

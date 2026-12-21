@@ -660,9 +660,6 @@ class SupplierAuthController
             exit;
         }
 
-        // CRITICAL BUSINESS RULE: Password reset works ONLY for reviewed & verified suppliers!
-        if (($supplier['status'] ?? '') !== 'verified') {
-            $statusLabel = match ($supplier['status'] ?? 'pending_review') {
         // Verified / approved suppliers can reset password (accept verified status cleanly)
         $supStatus = strtolower(trim((string)($supplier['status'] ?? 'pending_review')));
         if (!in_array($supStatus, ['verified', 'approved', 'active'], true)) {
@@ -672,20 +669,16 @@ class SupplierAuthController
                 'suspended' => 'Account Suspended',
                 default => 'Pending Admin Review',
             };
-            $_SESSION['fp_error'] = "Password reset is restricted to verified suppliers approved by Admin. Your application status is currently: {$statusLabel}. Unapproved accounts cannot reset passwords. You can sign in with your registration credentials on the Supplier Login page to view your live verification status, or contact Cinnamon Lanka support.";
             $_SESSION['fp_error'] = "Password reset is available once your supplier account is approved by Admin. Your application status is currently: {$statusLabel}.";
             $_SESSION['fp_email'] = $emailOrCode;
             header('Location: ' . BASE_URL . 'supplier/forgot-password.php');
             exit;
         }
 
-        // Verified supplier: create token and send email
         // Send password reset email directly so SMTP failures are surfaced accurately
         require_once __DIR__ . '/../dal/PasswordResetDAL.php';
         require_once __DIR__ . '/../services/MailService.php';
-        require_once __DIR__ . '/../services/AsyncMailQueue.php';
 
-        $email = $supplier['email'];
         $email = trim((string)($supplier['email'] ?? ''));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $_SESSION['fp_error'] = 'No valid email address is associated with this supplier account.';
@@ -696,23 +689,16 @@ class SupplierAuthController
 
         $name = $supplier['store_name'] ?? $supplier['business_name'] ?? $supplier['contact_person_name'] ?? $supplier['full_name'] ?? 'Supplier';
         $token = bin2hex(random_bytes(32));
-        $expiresAt = date('Y-m-d H:i:s', strtotime('+1 hour'));
 
         $resetDAL = new PasswordResetDAL();
-        $resetDAL->createToken($email, $token, $expiresAt);
         $resetDAL->createToken($email, $token, null);
 
-        $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
         $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
         $protocol = $isHttps ? 'https' : 'http';
         $host = $_SERVER['HTTP_HOST'] ?? 'cinnamonlanka.com';
-        $resetLink = $protocol . '://' . $host . rtrim(BASE_URL, '/') . '/supplier/reset-password.php?token=' . $token;
         $resetLink = $protocol . '://' . $host . rtrim(BASE_URL, '/') . '/supplier/reset-password.php?token=' . urlencode($token);
 
-        $emailCopy = $email;
-        $nameCopy = $name;
-        $linkCopy = $resetLink;
         $mailService = new MailService();
         $result = $mailService->sendPasswordResetEmail($email, $name, $resetLink);
         if (empty($result['success'])) {
@@ -723,18 +709,8 @@ class SupplierAuthController
             exit;
         }
 
-        AsyncMailQueue::add(function() use ($emailCopy, $nameCopy, $linkCopy) {
-            $mailService = new MailService();
-            $result = $mailService->sendPasswordResetEmail($emailCopy, $nameCopy, $linkCopy);
-            if (!$result['success']) {
-                error_log("Supplier password reset email failed for $emailCopy: " . $result['message']);
-            }
-        });
-
-        $_SESSION['fp_success'] = 'A password reset link has been dispatched to your verified email address (' . htmlspecialchars($email) . '). Please check your inbox (link expires in 1 hour).';
         $_SESSION['fp_success'] = 'A password reset link has been sent to your registered email address (' . $email . '). Please check your inbox (expires in 1 hour).';
         header('Location: ' . BASE_URL . 'supplier/forgot-password.php');
-        AsyncMailQueue::flushAfterRedirect();
         exit;
     }
 
@@ -793,9 +769,6 @@ class SupplierAuthController
             exit;
         }
 
-        // CRITICAL BUSINESS RULE: Password reset allowed ONLY for verified suppliers!
-        if (($supplier['status'] ?? '') !== 'verified') {
-            $_SESSION['reset_error'] = 'Password reset is only permitted for verified suppliers approved by Admin.';
         // Verify supplier is approved/verified before updating password
         if (!in_array(strtolower(trim((string)($supplier['status'] ?? ''))), ['verified', 'approved', 'active'], true)) {
             $_SESSION['reset_error'] = 'Password reset is only allowed for verified suppliers approved by Admin.';

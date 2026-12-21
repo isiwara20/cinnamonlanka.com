@@ -81,7 +81,11 @@ $paymentMethod = $_POST['payment_method'] ?? 'cod';
 $savedAddressId = $_POST['saved_address_id'] ?? 'new';
 
 $codEnabled = ($settingsDAL->get('payment_cod_enabled', '1') ?? '1') === '1';
-// COD validation runs after shipping country is fully resolved (saved address may force LK)
+if ($paymentMethod === 'cod' && !$codEnabled) {
+    $_SESSION['checkout_error'] = 'Cash on Delivery is currently disabled by the administrator. Please select an online payment method.';
+    header('Location: ' . BASE_URL . 'checkout.php');
+    exit;
+}
 
 // If using a saved address, load it (Sri Lanka addresses)
 if ($savedAddressId !== 'new' && !empty($savedAddressId)) {
@@ -128,16 +132,6 @@ $deliveryQuote = $courierApiService->resolveSelectedFee($shippingCountry, $subto
 $deliveryFee = (int)$deliveryQuote['fee'];
 $total = $subtotal - $discount + $deliveryFee;
 $pointsToEarn = PointsDAL::calculatePoints($total);
-
-// COD is only allowed for Sri Lanka deliveries (and when enabled in admin)
-$isSriLankaDelivery = ($shippingCountry === ShippingRatesDAL::SRI_LANKA_CODE || strtoupper(trim($shippingCountry)) === 'SRI LANKA');
-if ($paymentMethod === 'cod' && (!$codEnabled || !$isSriLankaDelivery)) {
-    $_SESSION['checkout_error'] = !$codEnabled
-        ? 'Cash on Delivery is currently disabled by the administrator. Please select an online payment method.'
-        : 'Cash on Delivery is only available for deliveries within Sri Lanka. Please select Card Payment for international orders.';
-    header('Location: ' . BASE_URL . 'checkout.php');
-    exit;
-}
 
 // Validate
 if (empty($fullName) || empty($phone) || empty($district) || empty($city) || empty($address1)) {

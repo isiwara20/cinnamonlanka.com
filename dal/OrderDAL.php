@@ -253,10 +253,6 @@ class OrderDAL {
         return $stmt->execute([':status' => $status, ':id' => $orderId]);
     }
 
-    /**
-     * Supplier portal orders: Sri Lanka deliveries only.
-     * International checkout orders are routed to the Admin Portal.
-     */
     public function getBySupplier(int $supplierId, int $limit = 50) {
         $stmt = $this->conn->prepare("SELECT DISTINCT o.*, u.name as user_name,
             (SELECT SUM(total) FROM order_items WHERE order_id = o.id AND supplier_id = :sid) as supplier_subtotal,
@@ -268,11 +264,6 @@ class OrderDAL {
             JOIN order_items oi ON oi.order_id = o.id
             LEFT JOIN users u ON o.user_id = u.id
             WHERE oi.supplier_id = :sid3
-              AND (
-                    o.shipping_country IS NULL
-                    OR TRIM(o.shipping_country) = ''
-                    OR UPPER(TRIM(o.shipping_country)) IN ('LK', 'SRI LANKA')
-              )
             ORDER BY o.created_at DESC
             LIMIT " . (int)$limit);
         $stmt->execute([
@@ -284,23 +275,6 @@ class OrderDAL {
             ':sid3' => $supplierId
         ]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /**
-     * Admin portal orders: international (non–Sri Lanka) deliveries only.
-     */
-    public function getInternationalOrders() {
-        $stmt = $this->conn->prepare(
-            "SELECT o.*, u.name as user_name
-             FROM orders o
-             LEFT JOIN users u ON o.user_id = u.id
-             WHERE o.shipping_country IS NOT NULL
-               AND TRIM(o.shipping_country) <> ''
-               AND UPPER(TRIM(o.shipping_country)) NOT IN ('LK', 'SRI LANKA')
-             ORDER BY o.created_at DESC"
-        );
-        $stmt->execute();
-        return $stmt->fetchAll();
     }
 
     public function applyPaymentGatewaySurcharge(int $orderId, ?string $gateway, float $surcharge, float $newTotal): bool

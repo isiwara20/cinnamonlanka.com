@@ -35,14 +35,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $settingsDAL->set('courier_origin_city', trim($_POST['courier_origin_city'] ?? 'Batapola') ?: 'Batapola');
     $settingsDAL->set('courier_origin_postal', trim($_POST['courier_origin_postal'] ?? '80320') ?: '80320');
 
-    $settingsDAL->set('hub_dispatch_name', trim($_POST['hub_dispatch_name'] ?? '') ?: 'Cinnamon Lanka — Receiving & QC Desk');
-    $settingsDAL->set('hub_dispatch_address', trim($_POST['hub_dispatch_address'] ?? ''));
-    $settingsDAL->set('hub_dispatch_city', trim($_POST['hub_dispatch_city'] ?? ''));
-    $settingsDAL->set('hub_dispatch_postal', trim($_POST['hub_dispatch_postal'] ?? ''));
-    $settingsDAL->set('hub_dispatch_country', trim($_POST['hub_dispatch_country'] ?? '') ?: 'Sri Lanka');
-    $settingsDAL->set('hub_dispatch_phone', trim($_POST['hub_dispatch_phone'] ?? ''));
-    $settingsDAL->set('hub_dispatch_email', trim($_POST['hub_dispatch_email'] ?? ''));
-
     $settingsDAL->set('delivery_fee', (string)max(0, (int)($_POST['delivery_fee'] ?? 250)));
     $settingsDAL->set('free_delivery_threshold', (string)max(0, (int)($_POST['free_delivery_threshold'] ?? 2500)));
 
@@ -72,8 +64,6 @@ $courierCfg = $courierService->getConfig();
 $shippingCfg = $shippingDAL->getConfig();
 $domesticFee = $settingsDAL->get('delivery_fee', '250');
 $freeThreshold = $settingsDAL->get('free_delivery_threshold', '2500');
-require_once __DIR__ . '/../helpers/store.php';
-$hubDispatch = store_hub_dispatch();
 $inputStyle = 'width:100%; padding:11px 14px; border:1.5px solid #e4e8f0; border-radius:10px; font-family:Poppins,sans-serif; font-size:13px;';
 ?>
 <!DOCTYPE html>
@@ -171,43 +161,8 @@ $inputStyle = 'width:100%; padding:11px 14px; border:1.5px solid #e4e8f0; border
                     </div>
 
                     <div class="ship-panel">
-                        <h3><i class="fas fa-warehouse" style="color:#B37812;"></i> Dispatch Destination (Cinnamon Lanka Hub)</h3>
-                        <p class="desc">Suppliers ship fulfilled parcels to this hub address for inspection and final customer dispatch. Changes appear immediately on the Supplier Portal order detail page.</p>
-                        <div class="ship-grid">
-                            <div class="full">
-                                <label>Hub Desk / Recipient Name</label>
-                                <input type="text" name="hub_dispatch_name" value="<?php echo htmlspecialchars($hubDispatch['name']); ?>" placeholder="Cinnamon Lanka — Receiving &amp; QC Desk" style="<?php echo $inputStyle; ?>">
-                            </div>
-                            <div class="full">
-                                <label>Street Address</label>
-                                <textarea name="hub_dispatch_address" rows="2" placeholder="No. 197/1, Pollawwa, Batapola" style="<?php echo $inputStyle; ?> resize:vertical;"><?php echo htmlspecialchars($hubDispatch['address']); ?></textarea>
-                            </div>
-                            <div>
-                                <label>City</label>
-                                <input type="text" name="hub_dispatch_city" value="<?php echo htmlspecialchars($hubDispatch['city']); ?>" placeholder="Batapola" style="<?php echo $inputStyle; ?>">
-                            </div>
-                            <div>
-                                <label>Postal Code</label>
-                                <input type="text" name="hub_dispatch_postal" value="<?php echo htmlspecialchars($hubDispatch['postal']); ?>" placeholder="80320" style="<?php echo $inputStyle; ?>">
-                            </div>
-                            <div>
-                                <label>Country</label>
-                                <input type="text" name="hub_dispatch_country" value="<?php echo htmlspecialchars($hubDispatch['country']); ?>" placeholder="Sri Lanka" style="<?php echo $inputStyle; ?>">
-                            </div>
-                            <div>
-                                <label>Hub Phone</label>
-                                <input type="text" name="hub_dispatch_phone" value="<?php echo htmlspecialchars($hubDispatch['phone']); ?>" placeholder="+94 77 123 4567" style="<?php echo $inputStyle; ?>">
-                            </div>
-                            <div class="full">
-                                <label>Hub Email</label>
-                                <input type="email" name="hub_dispatch_email" value="<?php echo htmlspecialchars($hubDispatch['email']); ?>" placeholder="hub@cinnamonlanka.com" style="<?php echo $inputStyle; ?>">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="ship-panel">
                         <h3><i class="fas fa-truck" style="color:#B37812;"></i> Domestic Sri Lanka &amp; Fallback Zone Rates (LKR)</h3>
-                        <p class="desc">These country-specific rates appear at checkout as <strong>Economy Shipping</strong>. They apply to Sri Lanka domestic orders and serve as base tariffs per destination country.</p>
+                        <p class="desc">Configured rates apply immediately to Sri Lanka domestic orders and serve as base fallback tariffs per destination country.</p>
                         <div class="ship-grid" style="margin-bottom:20px;">
                             <div>
                                 <label>Sri Lanka Standard Delivery Fee (LKR)</label>

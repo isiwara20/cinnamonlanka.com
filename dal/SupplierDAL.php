@@ -97,7 +97,6 @@ class SupplierDAL
 
     public function getByEmail(string $email): ?array
     {
-        $stmt = $this->db->prepare("SELECT * FROM suppliers WHERE email = :email");
         $stmt = $this->db->prepare("SELECT * FROM suppliers WHERE LOWER(TRIM(email)) = LOWER(TRIM(:email)) LIMIT 1");
         $stmt->execute([':email' => trim($email)]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -106,7 +105,6 @@ class SupplierDAL
 
     public function getByCode(string $code): ?array
     {
-        $stmt = $this->db->prepare("SELECT * FROM suppliers WHERE supplier_code = :code");
         $stmt = $this->db->prepare("SELECT * FROM suppliers WHERE UPPER(TRIM(supplier_code)) = UPPER(TRIM(:code)) LIMIT 1");
         $stmt->execute([':code' => trim($code)]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -267,7 +265,6 @@ class SupplierDAL
 
     public function updatePasswordByEmail(string $email, string $hashedPassword): bool
     {
-        $stmt = $this->db->prepare("UPDATE suppliers SET password = :password, updated_at = CURRENT_TIMESTAMP WHERE email = :email");
         $stmt = $this->db->prepare("UPDATE suppliers SET password = :password, updated_at = CURRENT_TIMESTAMP WHERE LOWER(TRIM(email)) = LOWER(TRIM(:email))");
         return $stmt->execute([
             ':email' => trim($email),

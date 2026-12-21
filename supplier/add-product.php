@@ -25,27 +25,7 @@ if ($productId) {
     }
 }
 
-$categories = $categoryDAL->getActive();
-$selectedCategoryId = (int)($product['category_id'] ?? 0);
-$selectedSubcategoryId = (int)($product['subcategory_id'] ?? 0);
-
-// Keep the product's current category visible when editing even if it was later marked inactive
-if ($selectedCategoryId > 0) {
-    $hasSelected = false;
-    foreach ($categories as $cat) {
-        if ((int)($cat['id'] ?? 0) === $selectedCategoryId) {
-            $hasSelected = true;
-            break;
-        }
-    }
-    if (!$hasSelected) {
-        $selectedCategory = $categoryDAL->getById($selectedCategoryId);
-        if ($selectedCategory) {
-            array_unshift($categories, $selectedCategory);
-        }
-    }
-}
-
+$categories = $categoryDAL->getAll();
 $allSubcategories = $subcategoryDAL->getActive();
 $subcategoriesByCategory = [];
 foreach ($allSubcategories as $sub) {
@@ -57,6 +37,8 @@ foreach ($allSubcategories as $sub) {
         ];
     }
 }
+$selectedCategoryId = (int)($product['category_id'] ?? 0);
+$selectedSubcategoryId = (int)($product['subcategory_id'] ?? 0);
 ?>
 
 <div style="max-width:900px; margin:0 auto;">

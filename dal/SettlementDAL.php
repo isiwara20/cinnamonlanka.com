@@ -299,9 +299,6 @@ class SettlementDAL
     }
 
     /**
-     * Alias for markAsPaid
-     */
-    /**
      * Record a direct supplier payment made by Cinnamon Lanka from Admin Portal.
      */
     public function createManualPayment(
@@ -492,51 +489,6 @@ class SettlementDAL
     public function getAll(): array
     {
         return $this->getSettlements(null);
-    }
-
-    /**
-     * Unpaid settlement invoices/batches for a supplier (for Record Payment invoice picker).
-     */
-    public function getUnpaidBySupplier(int $supplierId): array
-    {
-        $stmt = $this->db->prepare(
-            "SELECT ss.*,
-                    ss.gross_sales_amount AS gross_amount,
-                    ss.net_payable_amount AS net_payable,
-                    ss.payment_status AS status,
-                    s.business_name, s.full_name, s.supplier_code
-             FROM supplier_settlements ss
-             JOIN suppliers s ON s.id = ss.supplier_id
-             WHERE ss.supplier_id = :sid
-               AND LOWER(TRIM(COALESCE(ss.payment_status, 'pending'))) NOT IN ('paid')
-             ORDER BY ss.id DESC"
-        );
-        $stmt->execute([':sid' => $supplierId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-    }
-
-    /**
-     * Map of supplier_id => unpaid settlement invoices (for JS invoice picker).
-     */
-    public function getUnpaidInvoicesGroupedBySupplier(): array
-    {
-        $stmt = $this->db->query(
-            "SELECT ss.id, ss.settlement_number, ss.supplier_id, ss.period_start, ss.period_end,
-                    ss.net_payable_amount AS net_payable, ss.payment_status AS status
-             FROM supplier_settlements ss
-             WHERE LOWER(TRIM(COALESCE(ss.payment_status, 'pending'))) NOT IN ('paid')
-             ORDER BY ss.id DESC"
-        );
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        $grouped = [];
-        foreach ($rows as $row) {
-            $sid = (int)$row['supplier_id'];
-            if (!isset($grouped[$sid])) {
-                $grouped[$sid] = [];
-            }
-            $grouped[$sid][] = $row;
-        }
-        return $grouped;
     }
 
     public function getAdjustments(int $supplierId): array

@@ -481,12 +481,7 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
                                 <h3>Delivery &amp; Courier Rates</h3>
                             </div>
                             <span id="courierRateSourceBadge" style="font-size:11px; font-weight:600; color:#96600A; background:#FAF6EE; border:1px solid #ead7b7; padding:4px 10px; border-radius:999px;">
-                                <i class="fas fa-shipping-fast"></i> <?php
-                                    $checkoutApiEnabled = !empty($initialCourierCalc['api_enabled']);
-                                    echo htmlspecialchars($checkoutApiEnabled
-                                        ? ($initialCourierCalc['provider_label'] ?? 'Courier API')
-                                        : 'Store Shipping');
-                                ?> &bull; <?php echo number_format($cartWeightKg, 2); ?> kg
+                                <i class="fas fa-shipping-fast"></i> <?php echo htmlspecialchars($initialCourierCalc['provider_label'] ?? 'Courier API'); ?> &bull; <?php echo number_format($cartWeightKg, 2); ?> kg
                             </span>
                         </div>
 
@@ -513,30 +508,19 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
                             <h3>Payment Method</h3>
                         </div>
 
-                        <?php
-                        $codAllowedForDefaultCountry = $codEnabled && ($defaultCountry === 'LK');
-                        $firstEnabled = true;
-                        ?>
+                        <?php $firstEnabled = true; ?>
 
                         <?php if ($codEnabled): ?>
-                        <label id="codPaymentOption" class="payment-option <?php echo $codAllowedForDefaultCountry && $firstEnabled ? 'selected' : ''; ?>" onclick="selectPayment(this)" style="<?php echo $codAllowedForDefaultCountry ? '' : 'display:none;'; ?>">
+                        <label class="payment-option <?php echo $firstEnabled ? 'selected' : ''; ?>" onclick="selectPayment(this)">
                             <div class="payment-option-icon"><i class="fas fa-money-bill-wave"></i></div>
                             <div class="payment-option-info">
                                 <strong>Cash on Delivery</strong>
-                                <span>Pay in cash when you receive your order (Sri Lanka only)</span>
+                                <span>Pay in cash when you receive your order</span>
                             </div>
                             <div class="payment-option-radio"></div>
-                            <input type="radio" name="payment_method" value="cod" <?php echo $codAllowedForDefaultCountry && $firstEnabled ? 'checked' : ''; ?> style="display:none;" <?php echo $codAllowedForDefaultCountry ? '' : 'disabled'; ?>>
+                            <input type="radio" name="payment_method" value="cod" <?php echo $firstEnabled ? 'checked' : ''; ?> style="display:none;">
                         </label>
-                        <div id="codPaymentUnavailable" class="payment-option" style="opacity:0.5; cursor:not-allowed; pointer-events:none; <?php echo $codAllowedForDefaultCountry ? 'display:none;' : ''; ?>">
-                            <div class="payment-option-icon"><i class="fas fa-money-bill-wave"></i></div>
-                            <div class="payment-option-info">
-                                <strong>Cash on Delivery</strong>
-                                <span style="color:#ef4444;">Available only for Sri Lanka deliveries</span>
-                            </div>
-                            <div class="payment-option-radio"></div>
-                        </div>
-                        <?php if ($codAllowedForDefaultCountry) { $firstEnabled = false; } ?>
+                        <?php $firstEnabled = false; ?>
                         <?php else: ?>
                         <div class="payment-option" style="opacity:0.5; cursor:not-allowed; pointer-events:none;">
                             <div class="payment-option-icon"><i class="fas fa-money-bill-wave"></i></div>
@@ -549,7 +533,7 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
                         <?php endif; ?>
 
                         <?php if ($onlinePaymentEnabled): ?>
-                        <label id="cardPaymentOption" class="payment-option <?php echo $firstEnabled ? 'selected' : ''; ?>" onclick="selectPayment(this)">
+                        <label class="payment-option <?php echo $firstEnabled ? 'selected' : ''; ?>" onclick="selectPayment(this)">
                             <div class="payment-option-icon"><i class="fas fa-credit-card"></i></div>
                             <div class="payment-option-info">
                                 <strong>Card Payment</strong>
@@ -848,29 +832,6 @@ function setSlLocationFields(province, town, district) {
     populateSlTowns(provinceSelect.value, town || '');
 }
 
-function updateCodAvailabilityForCountry(country) {
-    var isSl = country === 'LK';
-    var codAdminEnabled = <?php echo $codEnabled ? 'true' : 'false'; ?>;
-    var codOption = document.getElementById('codPaymentOption');
-    var codUnavailable = document.getElementById('codPaymentUnavailable');
-    var cardOption = document.getElementById('cardPaymentOption');
-    var allowCod = codAdminEnabled && isSl;
-
-    if (codOption) {
-        codOption.style.display = allowCod ? '' : 'none';
-        var codRadio = codOption.querySelector('input[type="radio"]');
-        if (codRadio) codRadio.disabled = !allowCod;
-        if (!allowCod && codRadio && codRadio.checked) {
-            codRadio.checked = false;
-            codOption.classList.remove('selected');
-            if (cardOption) selectPayment(cardOption);
-        }
-    }
-    if (codUnavailable) {
-        codUnavailable.style.display = (codAdminEnabled && !isSl) ? '' : 'none';
-    }
-}
-
 function onShippingCountryChange() {
     var country = document.getElementById('shipping_country').value;
     var isSl = country === 'LK';
@@ -898,7 +859,6 @@ function onShippingCountryChange() {
         }
     }
 
-    updateCodAvailabilityForCountry(country);
     updateCheckoutTotals(calculateShippingFee(country));
     syncDistrictField();
     fetchCourierShippingRates();

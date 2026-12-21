@@ -69,8 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// International (non–Sri Lanka) orders only — Sri Lanka deliveries are fulfilled via Supplier Portal
-$rawOrders = array_filter($orderDAL->getInternationalOrders(), fn($o) => ($o['payment_method'] ?? '') !== 'whatsapp');
+// Fetch all orders (excluding WhatsApp orders)
+$rawOrders = array_filter($orderDAL->getAll(), fn($o) => $o['payment_method'] !== 'whatsapp');
 $rawOrders = array_values($rawOrders);
 $adminName = $_SESSION['user_name'] ?? 'Admin';
 
@@ -183,7 +183,7 @@ $deliveredOrders = $statusCounts['delivered'] ?? 0;
                 <div class="page-header">
                     <div>
                         <h1 class="page-title">Orders</h1>
-                        <p class="page-subtitle">International (non–Sri Lanka) orders — Sri Lanka deliveries are fulfilled in the Supplier Portal</p>
+                        <p class="page-subtitle">Manage customer orders</p>
                     </div>
                 </div>
 
@@ -279,26 +279,23 @@ $deliveredOrders = $statusCounts['delivered'] ?? 0;
                                 <td><span class="badge-count"><?php echo $itemCount; ?></span></td>
                                 <td><strong style="font-size:13px;">LKR <?php echo number_format($order['total'], 0); ?></strong></td>
                                 <td>
-                                    <?php
-                                    $payStatus = strtolower((string)($order['payment_status'] ?? 'pending'));
-                                    $payColors = ['paid' => ['#dcfce7', '#166534'], 'failed' => ['#fee2e2', '#991b1b'], 'pending' => ['#fef3c7', '#b45309']];
-                                    $payColor = $payColors[$payStatus] ?? $payColors['pending'];
-                                    ?>
-                                    <span style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; background:<?php echo $payColor[0]; ?>; color:<?php echo $payColor[1]; ?>;">
-                                        <?php echo strtoupper($payStatus); ?>
-                                    </span>
+                                    <select class="payment-status-select" data-prev-payment="<?php echo htmlspecialchars($order['payment_status']); ?>" data-tx-ref="<?php echo htmlspecialchars($order['payment_transaction_ref'] ?? ''); ?>" onchange="handleAdminPaymentStatusChange(this, <?php echo (int)$order['id']; ?>, <?php echo htmlspecialchars(json_encode($order['order_number'])); ?>)">
+                                        <option value="pending" <?php echo $order['payment_status'] === 'pending' ? 'selected' : ''; ?>>Pending</option>
+                                        <option value="paid" <?php echo $order['payment_status'] === 'paid' ? 'selected' : ''; ?>>Paid</option>
+                                        <option value="failed" <?php echo $order['payment_status'] === 'failed' ? 'selected' : ''; ?>>Failed</option>
+                                    </select>
                                     <?php if (!empty($order['payment_transaction_ref'])): ?>
                                         <div style="font-size:10.5px; color:#059669; font-family:monospace; margin-top:2px;">Ref: <?php echo htmlspecialchars($order['payment_transaction_ref']); ?></div>
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php
-                                    $stKey = $order['order_status'] ?? 'pending';
-                                    $stMeta = $allOrderStatuses[$stKey] ?? ['label' => ucfirst(str_replace('_', ' ', $stKey)), 'badge_bg' => '#f1f5f9', 'badge_color' => '#475569'];
-                                    ?>
-                                    <span style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; background:<?php echo htmlspecialchars($stMeta['badge_bg']); ?>; color:<?php echo htmlspecialchars($stMeta['badge_color']); ?>;">
-                                        <?php echo htmlspecialchars($stMeta['label']); ?>
-                                    </span>
+                                    <select class="order-status-select" data-prev-status="<?php echo htmlspecialchars($order['order_status']); ?>" onchange="handleAdminOrderStatusChange(this, <?php echo (int)$order['id']; ?>)">
+                                        <?php foreach ($allOrderStatuses as $stKey => $stMeta): ?>
+                                        <option value="<?php echo htmlspecialchars($stKey); ?>" <?php echo ($order['order_status'] === $stKey) ? 'selected' : ''; ?>>
+                                            <?php echo htmlspecialchars($stMeta['label']); ?>
+                                        </option>
+                                        <?php endforeach; ?>
+                                    </select>
                                 </td>
                                 <td><small style="color:#888;"><?php echo date('M d, Y', strtotime($order['created_at'])); ?></small></td>
                                 <td style="white-space:nowrap;">

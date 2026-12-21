@@ -645,24 +645,13 @@ if ($isCurrentHomePage):
                         <i class="fas fa-home"></i>
                         <span>Home</span>
                     </a>
-                    <a href="<?php echo BASE_URL; ?>shop.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'shop' ? 'active' : ''; ?>">
-                        <i class="fas fa-store"></i>
-                        <span>Shop</span>
-                    </a>
                     <a href="<?php echo BASE_URL; ?>about.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'about' ? 'active' : ''; ?>">
                         <i class="fas fa-info-circle" style="color:#B37812;"></i>
                         <span>About Us</span>
                     </a>
-                    <a href="<?php echo BASE_URL; ?>contact.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'contact' ? 'active' : ''; ?>">
-                        <i class="fas fa-envelope" style="color:#B37812;"></i>
-                        <span>Contact Us</span>
                     <a href="<?php echo BASE_URL; ?>shop.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'shop' ? 'active' : ''; ?>">
                         <i class="fas fa-store"></i>
                         <span>Shop</span>
-                    </a>
-                    <a href="<?php echo BASE_URL; ?>faq.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'faq' ? 'active' : ''; ?>">
-                        <i class="fas fa-question-circle" style="color:#B37812;"></i>
-                        <span>FAQ</span>
                     </a>
                     <?php if (function_exists('is_feature_rfq_enabled') ? is_feature_rfq_enabled() : true): ?>
                     <a href="<?php echo BASE_URL; ?>rfq.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'rfq' ? 'active' : ''; ?>">

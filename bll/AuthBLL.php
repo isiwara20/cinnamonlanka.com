@@ -109,7 +109,6 @@ class AuthBLL {
     /**
      * Register a new user
      */
-    public function register($name, $email, $password, $confirmPassword) {
     public function register($name, $email, $password, $confirmPassword, $phone = null) {
         // Validate input
         if (empty($name) || empty($email) || empty($password)) {
@@ -142,7 +141,6 @@ class AuthBLL {
 
         // Hash password and create user
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
-        $result = $this->userDAL->create($name, $email, $hashedPassword);
         $result = $this->userDAL->create($name, $email, $hashedPassword, $phone);
 
         if ($result) {

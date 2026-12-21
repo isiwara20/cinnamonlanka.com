@@ -434,15 +434,12 @@ if (function_exists('is_feature_become_supplier_enabled') && !is_feature_become_
 <div class="supplier-landing-hero">
     <div class="supplier-hero-inner">
         <span class="supplier-badge">
-            🇱🇰 Empowering Sri Lankan Producers &amp; Artisans
             🇱🇰 Uplifting &amp; Empowering Local Sri Lankan Manufacturers
         </span>
         <h1 class="supplier-hero-title">
-            Take Your Ceylon Products to the Global Stage
             Empowering Sri Lanka's Local Makers to Reach the World
         </h1>
         <p class="supplier-hero-desc">
-            Join Cinnamon Lanka's multi-vendor export marketplace. Connect directly with international retail customers and commercial wholesale buyers in the USA, UK, Europe, Middle East, and Australia.
             Cinnamon Lanka is dedicated to uplifting village spice growers, estate producers, cottage-industry artisans, and Sri Lankan SME manufacturers. Sell directly to customers worldwide without middlemen — we handle global payments, quality inspection, and international shipping from our central hub.
         </p>
         <div class="supplier-hero-actions">
@@ -488,10 +485,8 @@ if (function_exists('is_feature_become_supplier_enabled') && !is_feature_become_
 
     <!-- WHY SELL ON CINNAMON LANKA -->
     <div class="supplier-section-header">
-        <h2 class="supplier-section-title">Why Sell on Cinnamon Lanka?</h2>
         <h2 class="supplier-section-title">Why Partner With Cinnamon Lanka?</h2>
         <p class="supplier-section-subtitle">
-            A purpose-built international marketplace designed to eliminate export barriers for local entrepreneurs.
             A purpose-built platform designed to uplift local Sri Lankan brands and eliminate export barriers.
         </p>
     </div>
@@ -501,10 +496,8 @@ if (function_exists('is_feature_become_supplier_enabled') && !is_feature_become_
             <div class="supplier-benefit-icon icon-gold">
                 <i class="fas fa-percentage"></i>
             </div>
-            <h3 class="supplier-card-title">Only 1% Marketplace Fee</h3>
             <h3 class="supplier-card-title">Transparent, Manufacturer-First Fees</h3>
             <p class="supplier-card-desc">
-                Enjoy Sri Lanka's lowest export commission rate (initially 1%). Keep 99% of your merchandise earnings to reinvest in quality and local production.
                 Keep nearly all of your merchandise revenue with our low marketplace commission structure, enabling you to reinvest in quality, fair wages, and sustainable local production.
             </p>
         </div>
@@ -513,10 +506,8 @@ if (function_exists('is_feature_become_supplier_enabled') && !is_feature_become_
             <div class="supplier-benefit-icon icon-emerald">
                 <i class="fas fa-university"></i>
             </div>
-            <h3 class="supplier-card-title">Direct Bank Settlements</h3>
             <h3 class="supplier-card-title">Direct Sri Lankan Bank Payouts</h3>
             <p class="supplier-card-desc">
-                Receive transparent net payable payouts directly into your verified Sri Lankan bank account in LKR upon delivery confirmation.
                 Receive transparent net payable settlements directly into your verified Sri Lankan bank account in LKR with downloadable payment slips and full audit tracking.
             </p>
         </div>
@@ -525,23 +516,18 @@ if (function_exists('is_feature_become_supplier_enabled') && !is_feature_become_
             <div class="supplier-benefit-icon icon-blue">
                 <i class="fas fa-plane-departure"></i>
             </div>
-            <h3 class="supplier-card-title">Global Courier Integration</h3>
             <h3 class="supplier-card-title">Hassle-Free Hub Inspection &amp; Export</h3>
             <p class="supplier-card-desc">
-                Ship seamlessly with DHL Express, FedEx, Aramex, or Sri Lanka Post EMS. Upload waybills in your supplier dashboard for verified order tracking.
                 Courier your packed items to Cinnamon Lanka's central hub. We inspect quality, attach official export packing slips and shipping labels, and dispatch worldwide via DHL, FedEx, UPS &amp; Aramex.
             </p>
         </div>
 
         <div class="supplier-benefit-card supplier-benefit-purple">
             <div class="supplier-benefit-icon icon-purple">
-                <i class="fas fa-file-contract"></i>
                 <i class="fas fa-globe-asia"></i>
             </div>
-            <h3 class="supplier-card-title">B2B Wholesale Quotes (RFQ)</h3>
             <h3 class="supplier-card-title">Elevate "Made in Sri Lanka" Globally</h3>
             <p class="supplier-card-desc">
-                Receive wholesale inquiries, commercial volume requests, and private-label quote leads from overseas importers and food processors.
                 Showcase Pure Ceylon Cinnamon, single-estate tea, indigenous spices, dehydrated foods, and herbal care directly to discerning buyers in the USA, UK, EU, Middle East, and Australia.
             </p>
         </div>
@@ -557,26 +543,20 @@ if (function_exists('is_feature_become_supplier_enabled') && !is_feature_become_
             <div class="supplier-step-item">
                 <div class="supplier-step-badge badge-gold">1</div>
                 <h4 class="supplier-step-title">Register Online</h4>
-                <p class="supplier-step-desc">Submit your business or individual details, NIC, and bank account info.</p>
                 <p class="supplier-step-desc">Submit your individual or manufacturer details, district/province, NIC/BR, and bank account info.</p>
             </div>
             <div class="supplier-step-item">
                 <div class="supplier-step-badge badge-gold">2</div>
                 <h4 class="supplier-step-title">Document Verification</h4>
-                <p class="supplier-step-desc">Our export desk reviews compliance, origin certificates, and bank account details.</p>
                 <p class="supplier-step-desc">Our team verifies your authenticity, local production profile, and bank payout credentials.</p>
             </div>
             <div class="supplier-step-item">
                 <div class="supplier-step-badge badge-gold">3</div>
-                <h4 class="supplier-step-title">List Export Products</h4>
-                <p class="supplier-step-desc">Add photos, HS codes, weights, and set your own retail and wholesale prices.</p>
                 <h4 class="supplier-step-title">List Your Products</h4>
                 <p class="supplier-step-desc">Upload uniform product photos, select categories &amp; subcategories, and set your retail and bulk pricing.</p>
             </div>
             <div class="supplier-step-item">
                 <div class="supplier-step-badge badge-emerald">4</div>
-                <h4 class="supplier-step-title">Dispatch &amp; Get Paid</h4>
-                <p class="supplier-step-desc">Pack orders, upload courier receipt, and receive direct net payout transfers.</p>
                 <h4 class="supplier-step-title">Courier to Hub &amp; Get Paid</h4>
                 <p class="supplier-step-desc">Send ordered items to Cinnamon Lanka for inspection &amp; dispatch, then receive direct LKR bank settlements.</p>
             </div>

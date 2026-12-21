@@ -59,32 +59,6 @@ function store_address(): string
     return store_setting('store_address', defined('STORE_LOCATION') ? STORE_LOCATION : '');
 }
 
-/**
- * Cinnamon Lanka Hub dispatch destination (where suppliers send parcels).
- * Editable from Admin → Shipping & Courier API.
- *
- * @return array{name:string,address:string,city:string,postal:string,country:string,phone:string,email:string}
- */
-function store_hub_dispatch(): array
-{
-    $defaultAddress = store_address();
-    return [
-        'name'    => store_setting('hub_dispatch_name', (defined('SITE_NAME') ? SITE_NAME : 'Cinnamon Lanka') . ' — Receiving & QC Desk'),
-        'address' => store_setting('hub_dispatch_address', $defaultAddress !== '' ? $defaultAddress : (defined('STORE_LOCATION') ? STORE_LOCATION : '')),
-        'city'    => store_setting('hub_dispatch_city', store_setting('courier_origin_city', 'Batapola')),
-        'postal'  => store_setting('hub_dispatch_postal', store_setting('courier_origin_postal', '80320')),
-        'country' => store_setting('hub_dispatch_country', 'Sri Lanka'),
-        'phone'   => store_setting('hub_dispatch_phone', store_phone()),
-        'email'   => store_setting('hub_dispatch_email', store_email()),
-    ];
-}
-
-function store_is_sri_lanka_country(?string $countryCode): bool
-{
-    $c = strtoupper(trim((string)$countryCode));
-    return $c === '' || $c === 'LK' || $c === 'SRI LANKA';
-}
-
 function store_whatsapp(): string
 {
     return store_setting('whatsapp_number', defined('STORE_WHATSAPP') ? STORE_WHATSAPP : '');

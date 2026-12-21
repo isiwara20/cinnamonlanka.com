@@ -1988,8 +1988,6 @@ body.dark-theme .cl-popup-close-btn:hover { color: #f8fafc; background: #334155;
                 { name: 'Subscribers', icon: 'fa-envelope-open-text', url: '<?php echo BASE_URL; ?>admin/subscribers.php', category: 'Content' },
                 { name: 'Site Settings', icon: 'fa-cog', url: '<?php echo BASE_URL; ?>admin/site-settings.php', category: 'Settings' },
                 { name: 'Payment Methods', icon: 'fa-credit-card', url: '<?php echo BASE_URL; ?>admin/payment-methods.php', category: 'Settings' },
-                { name: 'Shipping & Courier API', icon: 'fa-plane', url: '<?php echo BASE_URL; ?>admin/shipping-settings.php', category: 'Settings' },
-                { name: 'Courier / Postal Providers', icon: 'fa-truck', url: '<?php echo BASE_URL; ?>admin/courier-providers.php', category: 'Settings' },
                 { name: 'Ordering Process', icon: 'fa-clipboard-list', url: '<?php echo BASE_URL; ?>admin/ordering-process.php', category: 'Settings' },
                 { name: 'Manage Admins', icon: 'fa-user-shield', url: '<?php echo BASE_URL; ?>admin/admins.php', category: 'Settings' }
             ];

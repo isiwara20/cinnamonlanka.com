@@ -114,23 +114,7 @@ class SettlementController {
         }
 
         // Handle receipt upload if provided
-        $receiptPath = null;
-        if (!empty($_FILES['payment_receipt']['name'])) {
-            $uploadDir = __DIR__ . '/../assets/uploads/settlements/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
-            }
         $receiptPath = $this->handleSlipUpload('SETTLE_' . $settlementId);
-
-            $ext = strtolower(pathinfo($_FILES['payment_receipt']['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'webp'])) {
-                $filename = 'SETTLE_' . $settlementId . '_' . time() . '.' . $ext;
-                $dest = $uploadDir . $filename;
-                if (move_uploaded_file($_FILES['payment_receipt']['tmp_name'], $dest)) {
-                    $receiptPath = 'assets/uploads/settlements/' . $filename;
-                }
-            }
-        }
 
         $updated = $this->settlementDAL->markPaid(
             $settlementId,
@@ -141,7 +125,6 @@ class SettlementController {
         );
 
         if ($updated) {
-            $_SESSION['admin_success'] = "Settlement #{$settlementId} marked as PAID. Supplier statement updated.";
             $_SESSION['admin_success'] = "Settlement #{$settlementId} marked as PAID (Ref: {$paymentReference}). Supplier statement updated.";
         } else {
             $_SESSION['admin_error'] = 'Failed to mark settlement as paid.';
@@ -173,9 +156,6 @@ class SettlementController {
     }
 
     /**
-     * Admin adds a manual authorized adjustment (deduction or credit)
-     */
-    /**
      * Admin records a direct supplier payout made by Cinnamon Lanka.
      */
     public function recordManualPayment() {
@@ -190,20 +170,19 @@ class SettlementController {
         }
 
         $supplierId = intval($_POST['supplier_id'] ?? 0);
-        $settlementId = intval($_POST['settlement_id'] ?? 0);
         $amount = floatval($_POST['amount'] ?? 0);
         $paymentReference = trim($_POST['payment_reference'] ?? '');
         $paymentMethod = trim($_POST['payment_method'] ?? 'bank_transfer');
         $paidDate = trim($_POST['paid_date'] ?? date('Y-m-d'));
         $notes = trim($_POST['notes'] ?? '');
 
-        if ($supplierId <= 0 || $paymentReference === '') {
-            $_SESSION['admin_error'] = 'Please select supplier and enter the Bank Transaction Reference.';
+        if ($supplierId <= 0 || $amount <= 0 || $paymentReference === '') {
+            $_SESSION['admin_error'] = 'Please select supplier, enter a positive payout amount, and enter the Bank Transaction Reference.';
             header('Location: ' . BASE_URL . 'admin/settlements.php');
             exit;
         }
 
-        $dupRef = $this->settlementDAL->findByPaymentReference($paymentReference, $settlementId > 0 ? $settlementId : null);
+        $dupRef = $this->settlementDAL->findByPaymentReference($paymentReference);
         if ($dupRef) {
             $_SESSION['admin_error'] = "Duplicate Bank Transaction Reference! '{$paymentReference}' is already used on Settlement #" . ($dupRef['settlement_number'] ?? $dupRef['id']) . ".";
             header('Location: ' . BASE_URL . 'admin/settlements.php?supplier_id=' . $supplierId);
@@ -211,49 +190,11 @@ class SettlementController {
         }
 
         $receiptPath = $this->handleSlipUpload('PAY_' . $supplierId);
-        $adminId = (int)($_SESSION['user_id'] ?? 1);
-
-        // Pay against a specific supplier invoice / settlement batch when selected
-        if ($settlementId > 0) {
-            $invoice = $this->settlementDAL->getSettlementById($settlementId);
-            if (!$invoice || (int)$invoice['supplier_id'] !== $supplierId) {
-                $_SESSION['admin_error'] = 'Selected supplier invoice does not belong to this supplier.';
-                header('Location: ' . BASE_URL . 'admin/settlements.php?supplier_id=' . $supplierId);
-                exit;
-            }
-            if (strtolower((string)($invoice['payment_status'] ?? $invoice['status'] ?? '')) === 'paid') {
-                $_SESSION['admin_error'] = 'Selected supplier invoice is already marked as paid.';
-                header('Location: ' . BASE_URL . 'admin/settlements.php?supplier_id=' . $supplierId);
-                exit;
-            }
-
-            $payNotes = trim("Paid via Record Supplier Payment ({$paymentMethod}). " . $notes);
-            $ok = $this->settlementDAL->markPaid($settlementId, $paymentReference, $receiptPath, $adminId, $paymentMethod);
-            if ($ok && $notes !== '') {
-                $this->settlementDAL->updatePaymentRecord($settlementId, $paymentReference, $adminId, $receiptPath, $paymentMethod, $payNotes);
-            }
-
-            $invoiceLabel = $invoice['settlement_number'] ?? ('SETTLE-' . str_pad((string)$settlementId, 5, '0', STR_PAD_LEFT));
-            $netAmt = (float)($invoice['net_payable'] ?? $invoice['net_payable_amount'] ?? 0);
-            $_SESSION[$ok ? 'admin_success' : 'admin_error'] = $ok
-                ? "Payment recorded against invoice {$invoiceLabel} (LKR " . number_format($netAmt, 2) . ", Ref: {$paymentReference})."
-                : 'Failed to record payment against the selected invoice.';
-
-            header('Location: ' . BASE_URL . 'admin/settlements.php?supplier_id=' . $supplierId);
-            exit;
-        }
-
-        if ($amount <= 0) {
-            $_SESSION['admin_error'] = 'Please select a supplier invoice, or enter a positive payout amount for a direct payment.';
-            header('Location: ' . BASE_URL . 'admin/settlements.php?supplier_id=' . $supplierId);
-            exit;
-        }
-
         $id = $this->settlementDAL->createManualPayment(
             $supplierId,
             $amount,
             $paymentReference,
-            $adminId,
+            (int)($_SESSION['user_id'] ?? 1),
             $paymentMethod,
             $receiptPath,
             $paidDate,

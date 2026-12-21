@@ -255,10 +255,7 @@ class ReportDAL
      */
     public function getSupplierOrdersReport(int $supplierId, array $filters = []): array
     {
-        $where = [
-            "oi.supplier_id = :sid",
-            "(o.shipping_country IS NULL OR TRIM(o.shipping_country) = '' OR UPPER(TRIM(o.shipping_country)) IN ('LK', 'SRI LANKA'))",
-        ];
+        $where = ["oi.supplier_id = :sid"];
         $params = [':sid' => $supplierId];
 
         if (!empty($filters['date_from'])) {
