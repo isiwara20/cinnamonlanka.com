@@ -373,24 +373,23 @@ body.dark-theme .btn-print-label:hover {
                         </small>
                     </td>
 
-                    <!-- 5. Payment -->
+                    <!-- 5. Payment (Read-only badge; editable in Order Detail) -->
                     <td>
-                        <select class="payment-status-select" onchange="updatePaymentStatus(<?php echo $orderId; ?>, this.value)">
-                            <option value="pending" <?php echo $paymentStatus === 'pending' ? 'selected' : ''; ?>>Pending</option>
-                            <option value="paid" <?php echo $paymentStatus === 'paid' ? 'selected' : ''; ?>>Paid</option>
-                            <option value="failed" <?php echo $paymentStatus === 'failed' ? 'selected' : ''; ?>>Failed</option>
-                        </select>
+                        <?php
+                            $payBg = $paymentStatus === 'paid' ? '#ecfdf5' : ($paymentStatus === 'failed' ? '#fef2f2' : '#fff7ed');
+                            $payClr = $paymentStatus === 'paid' ? '#059669' : ($paymentStatus === 'failed' ? '#dc2626' : '#ea580c');
+                        ?>
+                        <span style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:<?php echo $payBg; ?>; color:<?php echo $payClr; ?>;">
+                            <?php echo ucfirst($paymentStatus); ?>
+                        </span>
                     </td>
 
-                    <!-- 6. Status -->
+                    <!-- 6. Status (Read-only badge; update via Order Detail) -->
                     <td>
-                        <select class="order-status-select" data-prev-status="<?php echo htmlspecialchars($orderStatus); ?>" onchange="updateOrderStatus(this, <?php echo $orderId; ?>)">
-                            <?php foreach (lumak_order_statuses() as $stKey => $stCfg): ?>
-                                <option value="<?php echo $stKey; ?>" <?php echo $orderStatus === $stKey ? 'selected' : ''; ?>>
-                                    <?php echo htmlspecialchars($stCfg['label']); ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+                        <?php $stMeta = lumak_get_order_status_info($orderStatus); ?>
+                        <span style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:<?php echo $stMeta['badge_bg']; ?>; color:<?php echo $stMeta['badge_color']; ?>;">
+                            <?php echo htmlspecialchars($stMeta['label']); ?>
+                        </span>
                     </td>
 
                     <!-- 7. Date -->

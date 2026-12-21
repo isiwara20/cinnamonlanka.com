@@ -16,6 +16,50 @@ class RfqDAL
             throw new RuntimeException("Database connection failed in RfqDAL");
         }
         $this->db = $conn;
+        $this->ensureSchema();
+    }
+
+    private function ensureSchema(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+
+        try {
+            $cols = [];
+            foreach ($this->db->query("SHOW COLUMNS FROM rfq_requests")->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $cols[strtolower((string)$c['Field'])] = true;
+            }
+            $alterStatements = [
+                'unit'                   => "ALTER TABLE rfq_requests ADD COLUMN unit VARCHAR(40) NULL AFTER target_quantity",
+                'target_price'           => "ALTER TABLE rfq_requests ADD COLUMN target_price DECIMAL(12,2) NULL AFTER unit",
+                'currency'               => "ALTER TABLE rfq_requests ADD COLUMN currency VARCHAR(16) NOT NULL DEFAULT 'USD' AFTER target_price",
+                'destination_port'       => "ALTER TABLE rfq_requests ADD COLUMN destination_port VARCHAR(255) NULL AFTER currency",
+                'packaging_requirements' => "ALTER TABLE rfq_requests ADD COLUMN packaging_requirements TEXT NULL AFTER destination_port",
+                'quotation_number'       => "ALTER TABLE rfq_requests ADD COLUMN quotation_number VARCHAR(50) NULL AFTER rfq_number",
+                'quoted_currency'        => "ALTER TABLE rfq_requests ADD COLUMN quoted_currency VARCHAR(16) NULL AFTER quoted_price",
+                'quoted_unit'            => "ALTER TABLE rfq_requests ADD COLUMN quoted_unit VARCHAR(40) NULL AFTER quoted_currency",
+                'quoted_lead_time'       => "ALTER TABLE rfq_requests ADD COLUMN quoted_lead_time VARCHAR(120) NULL AFTER quoted_unit",
+                'delivery_terms'         => "ALTER TABLE rfq_requests ADD COLUMN delivery_terms VARCHAR(120) NULL AFTER quoted_lead_time",
+                'valid_until'            => "ALTER TABLE rfq_requests ADD COLUMN valid_until DATE NULL AFTER delivery_terms",
+                'quoted_notes'           => "ALTER TABLE rfq_requests ADD COLUMN quoted_notes TEXT NULL AFTER valid_until",
+                'admin_notes'            => "ALTER TABLE rfq_requests ADD COLUMN admin_notes TEXT NULL AFTER quoted_notes",
+                'quoted_at'              => "ALTER TABLE rfq_requests ADD COLUMN quoted_at DATETIME NULL AFTER admin_notes",
+            ];
+            foreach ($alterStatements as $col => $sql) {
+                if (!isset($cols[$col])) {
+                    try {
+                        $this->db->exec($sql);
+                    } catch (\Throwable $e) {
+                        // Ignore if already exists
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
     }
 
     public function generateRfqNumber(): string
@@ -25,34 +69,46 @@ class RfqDAL
         return "RFQ-$year-$rand";
     }
 
+    public function generateQuotationNumber(): string
+    {
+        return 'QT-' . date('Y') . '-' . random_int(1000, 9999);
+    }
+
     public function submitRfq(array $data): ?string
     {
         $rfqNum = $this->generateRfqNumber();
         $sql = "INSERT INTO rfq_requests (
             rfq_number, user_id, product_id, supplier_id,
             buyer_name, company_name, email, phone, country,
-            product_name, target_quantity, required_delivery_date, specifications, status
+            product_name, target_quantity, unit, target_price, currency,
+            destination_port, packaging_requirements, required_delivery_date, specifications, status
         ) VALUES (
             :num, :uid, :pid, :sid,
             :bname, :cname, :email, :phone, :country,
-            :pname, :qty, :rdate, :specs, 'submitted'
+            :pname, :qty, :unit, :tprice, :curr,
+            :port, :pkg, :rdate, :specs, 'submitted'
         )";
 
         $stmt = $this->db->prepare($sql);
         $ok = $stmt->execute([
-            ':num' => $rfqNum,
-            ':uid' => $data['user_id'] ?? null,
-            ':pid' => $data['product_id'] ?? null,
-            ':sid' => $data['supplier_id'] ?? null,
-            ':bname' => trim($data['buyer_name'] ?? ''),
-            ':cname' => trim($data['company_name'] ?? ''),
-            ':email' => trim($data['email'] ?? ''),
-            ':phone' => trim($data['phone'] ?? ''),
-            ':country' => trim($data['country'] ?? 'Global'),
-            ':pname' => trim($data['product_name'] ?? ''),
-            ':qty' => trim($data['target_quantity'] ?? ''),
-            ':rdate' => !empty($data['required_delivery_date']) ? $data['required_delivery_date'] : null,
-            ':specs' => trim($data['specifications'] ?? '')
+            ':num'    => $rfqNum,
+            ':uid'    => $data['user_id'] ?? null,
+            ':pid'    => $data['product_id'] ?? null,
+            ':sid'    => $data['supplier_id'] ?? null,
+            ':bname'  => trim($data['buyer_name'] ?? ''),
+            ':cname'  => trim($data['company_name'] ?? ''),
+            ':email'  => trim($data['email'] ?? ''),
+            ':phone'  => trim($data['phone'] ?? ''),
+            ':country'=> trim($data['country'] ?? 'Global'),
+            ':pname'  => trim($data['product_name'] ?? ''),
+            ':qty'    => trim($data['target_quantity'] ?? ''),
+            ':unit'   => trim($data['unit'] ?? 'kg'),
+            ':tprice' => isset($data['target_price']) && $data['target_price'] !== '' ? (float)$data['target_price'] : null,
+            ':curr'   => trim($data['currency'] ?? 'USD'),
+            ':port'   => trim($data['destination_port'] ?? ''),
+            ':pkg'    => trim($data['packaging_requirements'] ?? ''),
+            ':rdate'  => !empty($data['required_delivery_date']) ? $data['required_delivery_date'] : null,
+            ':specs'  => trim($data['specifications'] ?? '')
         ]);
 
         return $ok ? $rfqNum : null;
@@ -175,6 +231,61 @@ class RfqDAL
         return $stmt->execute($params);
     }
 
+    public function createQuotation(int $rfqId, array $quoteData): ?string
+    {
+        $existing = $this->getById($rfqId);
+        if (!$existing) {
+            return null;
+        }
+        $qtNumber = !empty($existing['quotation_number'])
+            ? (string)$existing['quotation_number']
+            : $this->generateQuotationNumber();
+
+        $supplierId = isset($quoteData['supplier_id']) && (int)$quoteData['supplier_id'] > 0
+            ? (int)$quoteData['supplier_id']
+            : null;
+        $quotedPrice = isset($quoteData['quoted_price']) ? round((float)$quoteData['quoted_price'], 2) : 0.0;
+        $quotedCurrency = strtoupper(trim((string)($quoteData['quoted_currency'] ?? 'USD'))) ?: 'USD';
+        $quotedUnit = trim((string)($quoteData['quoted_unit'] ?? ($existing['unit'] ?? 'kg'))) ?: 'kg';
+        $leadTime = trim((string)($quoteData['quoted_lead_time'] ?? '10-14 business days'));
+        $deliveryTerms = trim((string)($quoteData['delivery_terms'] ?? 'FOB Colombo'));
+        $validUntil = !empty($quoteData['valid_until']) ? trim((string)$quoteData['valid_until']) : null;
+        $notes = trim((string)($quoteData['admin_notes'] ?? ''));
+
+        $sql = "UPDATE rfq_requests SET
+                    quotation_number = :qt,
+                    supplier_id = :sid,
+                    quoted_price = :price,
+                    quoted_currency = :qcurr,
+                    quoted_unit = :qunit,
+                    quoted_lead_time = :lead,
+                    delivery_terms = :terms,
+                    valid_until = :valid,
+                    quoted_notes = :qnotes,
+                    admin_notes = :anotes,
+                    status = 'quoted',
+                    quoted_at = COALESCE(quoted_at, CURRENT_TIMESTAMP),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = :id";
+
+        $stmt = $this->db->prepare($sql);
+        $ok = $stmt->execute([
+            ':qt'     => $qtNumber,
+            ':sid'    => $supplierId,
+            ':price'  => $quotedPrice,
+            ':qcurr'  => $quotedCurrency,
+            ':qunit'  => $quotedUnit,
+            ':lead'   => $leadTime,
+            ':terms'  => $deliveryTerms,
+            ':valid'  => $validUntil,
+            ':qnotes' => $notes,
+            ':anotes' => $notes,
+            ':id'     => $rfqId,
+        ]);
+
+        return $ok ? $qtNumber : null;
+    }
+
     /**
      * Create alias supporting both customer RFQ field naming schemes
      */
@@ -184,12 +295,21 @@ class RfqDAL
         $sql = "INSERT INTO rfq_requests (
             rfq_number, user_id, product_id, supplier_id,
             buyer_name, company_name, email, phone, country,
-            product_name, target_quantity, specifications, status
+            product_name, target_quantity, unit, target_price, currency,
+            destination_port, packaging_requirements, specifications, status
         ) VALUES (
             :num, :uid, :pid, :sid,
             :bname, :cname, :email, :phone, :country,
-            :pname, :qty, :specs, 'pending'
+            :pname, :qty, :unit, :tprice, :curr,
+            :port, :pkg, :specs, 'submitted'
         )";
+
+        $rawQty = trim((string)($data['estimated_quantity'] ?? $data['target_quantity'] ?? ''));
+        $unit = trim((string)($data['unit'] ?? 'kg'));
+        $targetPrice = (isset($data['target_price']) && $data['target_price'] !== '' && $data['target_price'] !== null)
+            ? round((float)$data['target_price'], 2)
+            : null;
+        $currency = strtoupper(trim((string)($data['currency'] ?? 'USD'))) ?: 'USD';
 
         $stmt = $this->db->prepare($sql);
         $ok = $stmt->execute([
@@ -203,8 +323,13 @@ class RfqDAL
             ':phone'   => trim($data['phone'] ?? ''),
             ':country' => trim($data['country'] ?? 'Global'),
             ':pname'   => trim($data['product_interest'] ?? $data['product_name'] ?? ''),
-            ':qty'     => trim(($data['estimated_quantity'] ?? $data['target_quantity'] ?? '') . ' ' . ($data['unit'] ?? '')),
-            ':specs'   => trim($data['specifications'] ?? '')
+            ':qty'     => $rawQty,
+            ':unit'    => $unit,
+            ':tprice'  => $targetPrice,
+            ':curr'    => $currency,
+            ':port'    => trim((string)($data['destination_port'] ?? '')),
+            ':pkg'     => trim((string)($data['packaging_requirements'] ?? '')),
+            ':specs'   => trim((string)($data['specifications'] ?? '')),
         ]);
 
         return $ok ? (int)$this->db->lastInsertId() : null;

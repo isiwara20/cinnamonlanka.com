@@ -111,13 +111,16 @@ if (!function_exists('ezymart_rfq_admin_new_inquiry_template')) {
             ['Email Address', $email],
             ['Phone Number', $phone],
             ['Product Interest', $product],
-            ['Required Quantity', $qty],
+            ['Required Quantity', $qty . (!empty($rfq['unit']) && !str_contains((string)$qty, (string)$rfq['unit']) ? ' ' . htmlspecialchars($rfq['unit']) : '')],
             ['Destination Port', $port],
         ];
 
         if (!empty($rfq['target_price'])) {
             $currency = htmlspecialchars($rfq['currency'] ?? 'USD');
             $rows[] = ['Buyer Target Price', $currency . ' ' . number_format((float)$rfq['target_price'], 2)];
+        }
+        if (!empty($rfq['packaging_requirements'])) {
+            $rows[] = ['Packaging Preferences', htmlspecialchars($rfq['packaging_requirements'])];
         }
 
         $content = '<h2 style="margin:0 0 12px;font-size:22px;color:#96600A;">New B2B Wholesale RFQ</h2>'
@@ -169,18 +172,30 @@ if (!function_exists('ezymart_rfq_customer_status_template')) {
         // If a proforma quote is ready
         $quoteBox = '';
         if (strtolower(trim($newStatus)) === 'quoted' && !empty($rfq['quoted_price'])) {
-            $currency = htmlspecialchars($rfq['currency'] ?? 'USD');
-            $unit = !empty($rfq['unit']) ? htmlspecialchars($rfq['unit']) : 'kg';
+            $currency = htmlspecialchars($rfq['quoted_currency'] ?? $rfq['currency'] ?? 'USD');
+            $unit = !empty($rfq['quoted_unit']) ? htmlspecialchars($rfq['quoted_unit']) : (!empty($rfq['unit']) ? htmlspecialchars($rfq['unit']) : 'kg');
             $priceFormatted = $currency . ' ' . number_format((float)$rfq['quoted_price'], 2);
-            $leadTime = !empty($rfq['quoted_lead_time']) ? htmlspecialchars($rfq['quoted_lead_time']) : '10–14 business days';
+            $leadTime = !empty($rfq['quoted_lead_time']) ? htmlspecialchars($rfq['quoted_lead_time']) : '10-14 business days';
+            $qtNumber = !empty($rfq['quotation_number']) ? htmlspecialchars($rfq['quotation_number']) : '';
+            $deliveryTerms = !empty($rfq['delivery_terms']) ? htmlspecialchars($rfq['delivery_terms']) : '';
+            $validUntil = !empty($rfq['valid_until']) ? htmlspecialchars($rfq['valid_until']) : '';
 
-            $rows[] = ['Official Quoted Price', $priceFormatted . ' (per ' . $unit . ')', '#059669'];
+            if ($qtNumber !== '') {
+                $rows[] = ['Quotation Reference', $qtNumber, '#059669'];
+            }
+            $rows[] = ['Official Quoted Price', $priceFormatted . ' (' . $unit . ')', '#059669'];
+            if ($deliveryTerms !== '') {
+                $rows[] = ['Delivery / Incoterms', $deliveryTerms];
+            }
             $rows[] = ['Estimated Lead Time', $leadTime];
+            if ($validUntil !== '') {
+                $rows[] = ['Quote Valid Until', $validUntil];
+            }
 
             $quoteBox = '<div style="margin:20px 0; padding:18px 24px; background:#f0fdf4; border:1.5px solid #86efac; border-radius:14px; text-align:center;">'
-                . '<p style="margin:0 0 4px; font-size:11.5px; font-weight:700; color:#166534; text-transform:uppercase; letter-spacing:0.06em;">Proforma Quotation Price</p>'
+                . '<p style="margin:0 0 4px; font-size:11.5px; font-weight:700; color:#166534; text-transform:uppercase; letter-spacing:0.06em;">Official Proforma Quotation' . ($qtNumber !== '' ? ' (' . $qtNumber . ')' : '') . '</p>'
                 . '<p style="margin:0; font-size:28px; font-weight:800; color:#059669;">' . $priceFormatted . ' <span style="font-size:14px; font-weight:600; color:#374151;">/ ' . $unit . '</span></p>'
-                . '<p style="margin:6px 0 0; font-size:12.5px; color:#166534;">Dispatch / Lead Time: <strong>' . $leadTime . '</strong></p>'
+                . '<p style="margin:6px 0 0; font-size:12.5px; color:#166534;">Dispatch / Lead Time: <strong>' . $leadTime . '</strong>' . ($deliveryTerms !== '' ? ' &bull; ' . $deliveryTerms : '') . '</p>'
                 . '</div>';
         }
 

@@ -40,13 +40,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $reviewDAL = new ReviewDAL();
         $userName = $_SESSION['user_name'] ?? 'Anonymous';
-        $userId = $_SESSION['user_id'];
+        $userId = (int)$_SESSION['user_id'];
 
-        $result = $reviewDAL->create($productId, $userId, $userName, $rating, $comment, $orderId);
+        $isVerifiedPurchase = $reviewDAL->isVerifiedCompletedPurchase($userId, $productId, $orderId);
+        $reviewStatus = ($isVerifiedPurchase || ($redirectTo === 'my_orders' && $orderId !== null && $orderId > 0))
+            ? 'approved'
+            : 'pending';
+
+        $result = $reviewDAL->create($productId, $userId, $userName, $rating, $comment, $orderId, $reviewStatus);
 
         if ($redirectTo === 'my_orders' && $orderId) {
             $_SESSION['myorders_flash'] = $result
-                ? ['type' => 'success', 'message' => 'Thank you! Your product review has been submitted for approval.']
+                ? ['type' => 'success', 'message' => $reviewStatus === 'approved'
+                    ? 'Thank you! Your rating & review has been published on the product page.'
+                    : 'Thank you! Your product review has been submitted for approval.']
                 : ['type' => 'error', 'message' => 'Failed to submit review. Please try again.'];
             header('Location: ' . BASE_URL . 'my-orders.php?id=' . $orderId);
             exit;

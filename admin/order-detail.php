@@ -139,7 +139,15 @@ if ($from === 'whatsapp' || $order['payment_method'] === 'whatsapp') {
             <div class="dashboard-content">
                 <div class="page-header">
                     <div>
-                        <h1 class="page-title">Order #<?php echo htmlspecialchars($order['order_number']); ?></h1>
+                        <h1 class="page-title">
+                            Order #<?php echo htmlspecialchars($order['order_number']); ?>
+                            <?php $admCountry = strtoupper(trim((string)($order['shipping_country'] ?? 'LK'))); ?>
+                            <?php if ($admCountry !== '' && $admCountry !== 'LK'): ?>
+                                <span style="font-size:11.5px; font-weight:700; color:#4f46e5; background:#eef2ff; padding:4px 10px; border-radius:999px; vertical-align:middle; margin-left:8px;">
+                                    <i class="fas fa-globe"></i> International (<?php echo htmlspecialchars($admCountry); ?>) &mdash; Admin Fulfilled
+                                </span>
+                            <?php endif; ?>
+                        </h1>
                         <p class="page-subtitle">Placed on <?php echo date('F d, Y \a\t h:i A', strtotime($order['created_at'])); ?></p>
                     </div>
                     <div style="display:flex; gap:10px; flex-wrap:wrap;">

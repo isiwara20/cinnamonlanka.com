@@ -44,6 +44,19 @@ class ReviewDAL {
         } catch (\Exception $e) {
             // Column already exists
         }
+        try {
+            // Backfill-approve verified completed-order reviews so customer ratings appear under products immediately
+            $this->conn->exec(
+                "UPDATE {$this->table} r
+                 JOIN orders o ON o.id = r.order_id
+                 SET r.status = 'approved'
+                 WHERE r.status = 'pending'
+                   AND r.user_id = o.user_id
+                   AND (o.order_status IN ('delivered', 'completed') OR o.customer_received_at IS NOT NULL)"
+            );
+        } catch (\Exception $e) {
+            // Ignore when orders table or columns not yet ready
+        }
     }
 
     public function getByProduct($productId) {
@@ -113,11 +126,36 @@ class ReviewDAL {
         return $ratings;
     }
 
-    public function create($productId, $userId, $userName, $rating, $comment, ?int $orderId = null) {
+    public function isVerifiedCompletedPurchase(int $userId, int $productId, ?int $orderId = null): bool
+    {
+        if ($userId <= 0 || $productId <= 0) {
+            return false;
+        }
+        $sql = "SELECT 1
+                FROM orders o
+                JOIN order_items oi ON oi.order_id = o.id
+                WHERE o.user_id = :uid
+                  AND oi.product_id = :pid
+                  AND (o.order_status IN ('delivered', 'completed') OR o.customer_received_at IS NOT NULL)";
+        $params = [':uid' => $userId, ':pid' => $productId];
+        if ($orderId !== null && $orderId > 0) {
+            $sql .= " AND o.id = :oid";
+            $params[':oid'] = $orderId;
+        }
+        $sql .= " LIMIT 1";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute($params);
+        return (bool)$stmt->fetchColumn();
+    }
+
+    public function create($productId, $userId, $userName, $rating, $comment, ?int $orderId = null, string $status = 'pending') {
+        if (!in_array($status, ['pending', 'approved', 'rejected'], true)) {
+            $status = 'pending';
+        }
         $stmt = $this->conn->prepare(
             "INSERT INTO {$this->table}
              (product_id, user_id, order_id, user_name, rating, comment, status)
-             VALUES (:product_id, :user_id, :order_id, :user_name, :rating, :comment, 'pending')"
+             VALUES (:product_id, :user_id, :order_id, :user_name, :rating, :comment, :status)"
         );
         return $stmt->execute([
             ':product_id' => $productId,
@@ -126,6 +164,7 @@ class ReviewDAL {
             ':user_name' => $userName,
             ':rating' => $rating,
             ':comment' => $comment,
+            ':status' => $status,
         ]);
     }
 
@@ -137,7 +176,7 @@ class ReviewDAL {
     public function getReviewedProductIdsByUserOrder(int $userId, int $orderId): array
     {
         $stmt = $this->conn->prepare(
-            "SELECT DISTINCT product_id FROM {$this->table} WHERE user_id = :uid AND (order_id = :oid OR order_id IS NULL)"
+            "SELECT DISTINCT product_id FROM {$this->table} WHERE user_id = :uid AND status != 'rejected' AND (order_id = :oid OR order_id IS NULL)"
         );
         $stmt->execute([':uid' => $userId, ':oid' => $orderId]);
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));

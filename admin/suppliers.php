@@ -489,7 +489,6 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                     <div class="sup-info-cell">
                         <span>Registered Email</span>
                         <strong id="modalEmail">-</strong>
-                        <span id="modalEmailVerifiedBadge" style="margin-top:4px; text-transform:none;"></span>
                     </div>
                     <div class="sup-info-cell">
                         <span>Phone / Mobile</span>
@@ -498,6 +497,7 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                     <div class="sup-info-cell">
                         <span>WhatsApp Number</span>
                         <strong id="modalWhatsapp">-</strong>
+                        <span id="modalWhatsappVerifiedBadge" style="margin-top:4px; text-transform:none;"></span>
                     </div>
                     <div class="sup-info-cell">
                         <span>District &amp; Province</span>
@@ -795,16 +795,16 @@ $suppliers = $supplierDAL->getAll($statusFilter);
         document.getElementById('modalBusinessName').innerText = supplier.business_name || '-';
         document.getElementById('modalFullName').innerText = supplier.full_name || '-';
         document.getElementById('modalEmail').innerText = supplier.email || '-';
-        var emailVerEl = document.getElementById('modalEmailVerifiedBadge');
-        if (emailVerEl) {
-            if (String(supplier.email_verified || '0') === '1') {
-                emailVerEl.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;color:#15803d;font-weight:600;font-size:11px;"><i class="fas fa-check-circle"></i> Email Verified</span>';
-            } else {
-                emailVerEl.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;color:#94a3b8;font-weight:500;font-size:11px;"><i class="fas fa-clock"></i> Email Not Verified</span>';
-            }
-        }
         document.getElementById('modalPhone').innerText = supplier.phone || '-';
         document.getElementById('modalWhatsapp').innerText = supplier.whatsapp_number || supplier.phone || '-';
+        var waVerEl = document.getElementById('modalWhatsappVerifiedBadge');
+        if (waVerEl) {
+            if (String(supplier.whatsapp_verified || '0') === '1') {
+                waVerEl.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;color:#15803d;font-weight:600;font-size:11px;"><i class="fab fa-whatsapp"></i> WhatsApp Verified</span>';
+            } else {
+                waVerEl.innerHTML = '<span style="display:inline-flex;align-items:center;gap:4px;color:#94a3b8;font-weight:500;font-size:11px;"><i class="fas fa-clock"></i> WhatsApp Not Verified</span>';
+            }
+        }
         var distText = supplier.district || '';
         var provText = supplier.province || '';
         var locDisplay = distText ? (provText ? (distText + ' District, ' + provText + ' Province') : (distText + ', Sri Lanka')) : 'Sri Lanka';

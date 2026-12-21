@@ -170,6 +170,8 @@ class SettlementController {
         }
 
         $supplierId = intval($_POST['supplier_id'] ?? 0);
+        $orderId = !empty($_POST['order_id']) ? intval($_POST['order_id']) : null;
+        $invoiceNumber = trim((string)($_POST['invoice_number'] ?? ''));
         $amount = floatval($_POST['amount'] ?? 0);
         $paymentReference = trim($_POST['payment_reference'] ?? '');
         $paymentMethod = trim($_POST['payment_method'] ?? 'bank_transfer');
@@ -198,11 +200,14 @@ class SettlementController {
             $paymentMethod,
             $receiptPath,
             $paidDate,
-            $notes
+            $notes,
+            $orderId,
+            $invoiceNumber !== '' ? $invoiceNumber : null
         );
 
         if ($id) {
-            $_SESSION['admin_success'] = "Supplier payment of LKR " . number_format($amount, 2) . " recorded (Ref: {$paymentReference}). Visible in Supplier Earnings & Payouts.";
+            $invLabel = $invoiceNumber !== '' ? " for {$invoiceNumber}" : '';
+            $_SESSION['admin_success'] = "Supplier payment of LKR " . number_format($amount, 2) . "{$invLabel} recorded (Ref: {$paymentReference}). Visible in Supplier Earnings & Payouts.";
         } else {
             $_SESSION['admin_error'] = 'Failed to record supplier payment.';
         }

@@ -264,6 +264,7 @@ class OrderDAL {
             JOIN order_items oi ON oi.order_id = o.id
             LEFT JOIN users u ON o.user_id = u.id
             WHERE oi.supplier_id = :sid3
+              AND UPPER(TRIM(COALESCE(o.shipping_country, 'LK'))) IN ('LK', '')
             ORDER BY o.created_at DESC
             LIMIT " . (int)$limit);
         $stmt->execute([

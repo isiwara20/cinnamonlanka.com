@@ -269,47 +269,121 @@ if (!function_exists('ezymart_supplier_notify_approval')) {
 }
 
 /**
- * Supplier: Registration Email Verification OTP Template & Sender
+ * Supplier: Registration WhatsApp Number Verification OTP Sender
+ * Uses WhatsApp Cloud API or configured WhatsApp Webhook when available,
+ * and falls back to SMS OTP dispatch to the normalized WhatsApp number.
  */
-if (!function_exists('ezymart_supplier_email_otp_template')) {
-    function ezymart_supplier_email_otp_template(string $email, string $otp): string
+if (!function_exists('ezymart_supplier_send_whatsapp_otp')) {
+    function ezymart_supplier_send_whatsapp_otp(string $whatsappPhone, string $otp): bool
     {
-        $brand = htmlspecialchars(lumak_email_brand_name());
-        $safeOtp = htmlspecialchars($otp);
-        $safeEmail = htmlspecialchars($email);
+        require_once __DIR__ . '/sms.php';
+        require_once __DIR__ . '/../dal/SiteSettingsDAL.php';
 
-        $content = '<h2 style="margin:0 0 12px;font-size:22px;color:#96600A;text-align:center;">Verify Your Email Address</h2>'
-            . '<p style="margin:0 0 16px;font-size:14px;line-height:1.7;color:#555;text-align:center;">'
-            . 'Use the 6-digit verification code below to confirm <strong>' . $safeEmail . '</strong> for your ' . $brand . ' supplier registration.'
-            . '</p>'
-            . '<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin:20px 0;">'
-            . '<tr><td align="center">'
-            . '<div style="display:inline-block;padding:18px 34px;background:linear-gradient(135deg,#FDFBF8,#fff);border:2px dashed #B37812;border-radius:14px;text-align:center;">'
-            . '<p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.08em;">Email Verification Code</p>'
-            . '<p style="margin:0;font-size:32px;font-weight:800;color:#96600A;letter-spacing:0.22em;">' . $safeOtp . '</p>'
-            . '</div></td></tr></table>'
-            . '<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#666;text-align:center;">'
-            . 'This verification code expires in <strong>10 minutes</strong>. If you did not request this code, you can safely ignore this email.'
-            . '</p>';
-
-        return lumak_email_wrap('Supplier Email Verification', $content);
-    }
-}
-
-if (!function_exists('ezymart_supplier_send_email_otp')) {
-    function ezymart_supplier_send_email_otp(string $email, string $otp): bool
-    {
-        $email = trim($email);
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $normalized = ezymart_normalize_phone($whatsappPhone);
+        if (!$normalized) {
             return false;
         }
-        $subject = 'Supplier Email Verification Code: ' . $otp . ' | ' . lumak_email_brand_name();
-        return lumak_send_html_mail(
-            $email,
-            null,
-            $subject,
-            ezymart_supplier_email_otp_template($email, $otp)
-        );
+
+        try {
+            $settingsDAL = new SiteSettingsDAL();
+            $all = $settingsDAL->getAll();
+        } catch (Throwable $e) {
+            $all = [];
+        }
+
+        $brand = function_exists('lumak_email_brand_name') ? lumak_email_brand_name() : 'Cinnamon Lanka';
+        $messageText = "Your {$brand} supplier WhatsApp verification code is: {$otp}. Valid for 10 minutes.";
+
+        // 1. WhatsApp Cloud API (Meta Graph) if configured in Site Settings
+        $waPhoneId = trim((string)($all['whatsapp_cloud_phone_id'] ?? ''));
+        $waToken = trim((string)($all['whatsapp_cloud_access_token'] ?? ''));
+        $waTemplate = trim((string)($all['whatsapp_otp_template'] ?? ''));
+
+        if ($waPhoneId !== '' && $waToken !== '' && function_exists('curl_init')) {
+            $endpoint = 'https://graph.facebook.com/v19.0/' . rawurlencode($waPhoneId) . '/messages';
+            $payload = $waTemplate !== ''
+                ? [
+                    'messaging_product' => 'whatsapp',
+                    'to' => $normalized,
+                    'type' => 'template',
+                    'template' => [
+                        'name' => $waTemplate,
+                        'language' => ['code' => 'en'],
+                        'components' => [
+                            [
+                                'type' => 'body',
+                                'parameters' => [
+                                    ['type' => 'text', 'text' => $otp],
+                                ],
+                            ],
+                        ],
+                    ],
+                ]
+                : [
+                    'messaging_product' => 'whatsapp',
+                    'to' => $normalized,
+                    'type' => 'text',
+                    'text' => ['preview_url' => false, 'body' => $messageText],
+                ];
+
+            $ch = curl_init($endpoint);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => json_encode($payload),
+                CURLOPT_HTTPHEADER => [
+                    'Authorization: Bearer ' . $waToken,
+                    'Content-Type: application/json',
+                ],
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_TIMEOUT => 15,
+            ]);
+            curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($httpCode >= 200 && $httpCode < 300) {
+                return true;
+            }
+        }
+
+        // 2. Custom WhatsApp Webhook Gateway if configured
+        $waWebhookUrl = trim((string)($all['whatsapp_otp_webhook_url'] ?? ''));
+        if ($waWebhookUrl !== '' && function_exists('curl_init')) {
+            $waWebhookToken = trim((string)($all['whatsapp_otp_webhook_token'] ?? ''));
+            $headers = ['Content-Type: application/json'];
+            if ($waWebhookToken !== '') {
+                $headers[] = 'Authorization: Bearer ' . $waWebhookToken;
+            }
+            $ch = curl_init($waWebhookUrl);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => json_encode([
+                    'channel' => 'whatsapp',
+                    'to' => $normalized,
+                    'otp' => $otp,
+                    'message' => $messageText,
+                ]),
+                CURLOPT_HTTPHEADER => $headers,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_TIMEOUT => 15,
+            ]);
+            curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($httpCode >= 200 && $httpCode < 300) {
+                return true;
+            }
+        }
+
+        // 3. Fallback: Notify.lk SMS dispatch to the WhatsApp mobile number
+        if (function_exists('ezymart_sms_is_configured') && ezymart_sms_is_configured()) {
+            if (ezymart_sms_send($normalized, $messageText, 'supplier_whatsapp_otp')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 

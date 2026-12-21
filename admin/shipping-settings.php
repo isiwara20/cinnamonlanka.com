@@ -38,6 +38,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $settingsDAL->set('delivery_fee', (string)max(0, (int)($_POST['delivery_fee'] ?? 250)));
     $settingsDAL->set('free_delivery_threshold', (string)max(0, (int)($_POST['free_delivery_threshold'] ?? 2500)));
 
+    // Hub Dispatch Destination (Requirement #37)
+    $settingsDAL->set('hub_dispatch_name', trim((string)($_POST['hub_dispatch_name'] ?? '')));
+    $settingsDAL->set('hub_dispatch_address', trim((string)($_POST['hub_dispatch_address'] ?? '')));
+    $settingsDAL->set('hub_dispatch_city', trim((string)($_POST['hub_dispatch_city'] ?? '')));
+    $settingsDAL->set('hub_dispatch_country', trim((string)($_POST['hub_dispatch_country'] ?? 'Sri Lanka')));
+    $settingsDAL->set('hub_dispatch_phone', trim((string)($_POST['hub_dispatch_phone'] ?? '')));
+    $settingsDAL->set('hub_dispatch_email', trim((string)($_POST['hub_dispatch_email'] ?? '')));
+
+    // Supplier Courier / Postal Providers (Requirement #40)
+    $provNames = $_POST['courier_providers_name'] ?? [];
+    $provLabels = $_POST['courier_providers_label'] ?? [];
+    $providersClean = [];
+    if (is_array($provNames)) {
+        foreach ($provNames as $idx => $pName) {
+            $n = trim((string)$pName);
+            if ($n === '') continue;
+            $l = isset($provLabels[$idx]) ? trim((string)$provLabels[$idx]) : $n;
+            $providersClean[] = ['name' => $n, 'label' => $l !== '' ? $l : $n];
+        }
+    }
+    if (!empty($providersClean)) {
+        $settingsDAL->set('supplier_courier_providers', json_encode($providersClean, JSON_UNESCAPED_UNICODE));
+    }
+
     $existingConfig = $shippingDAL->getConfig();
     $updatedCountries = [];
     foreach ($existingConfig['countries'] as $c) {
@@ -62,6 +86,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $courierCfg = $courierService->getConfig();
 $shippingCfg = $shippingDAL->getConfig();
+$hubAddress = $courierService->getHubDispatchAddress();
+$supplierCourierProviders = $courierService->getSupplierCourierProviders();
 $domesticFee = $settingsDAL->get('delivery_fee', '250');
 $freeThreshold = $settingsDAL->get('free_delivery_threshold', '2500');
 $inputStyle = 'width:100%; padding:11px 14px; border:1.5px solid #e4e8f0; border-radius:10px; font-family:Poppins,sans-serif; font-size:13px;';
@@ -161,8 +187,8 @@ $inputStyle = 'width:100%; padding:11px 14px; border:1.5px solid #e4e8f0; border
                     </div>
 
                     <div class="ship-panel">
-                        <h3><i class="fas fa-truck" style="color:#B37812;"></i> Domestic Sri Lanka &amp; Fallback Zone Rates (LKR)</h3>
-                        <p class="desc">Configured rates apply immediately to Sri Lanka domestic orders and serve as base fallback tariffs per destination country.</p>
+                        <h3><i class="fas fa-truck" style="color:#B37812;"></i> Economy Shipping — Domestic Sri Lanka &amp; Fallback Zone Rates (LKR)</h3>
+                        <p class="desc">Configured rates apply immediately to Sri Lanka domestic orders and serve as fallback zone tariffs displayed as <strong>Economy Shipping</strong> at checkout.</p>
                         <div class="ship-grid" style="margin-bottom:20px;">
                             <div>
                                 <label>Sri Lanka Standard Delivery Fee (LKR)</label>
@@ -206,6 +232,58 @@ $inputStyle = 'width:100%; padding:11px 14px; border:1.5px solid #e4e8f0; border
                         </div>
                     </div>
 
+                    <div class="ship-panel">
+                        <h3><i class="fas fa-warehouse" style="color:#B37812;"></i> Dispatch Destination (Cinnamon Lanka Hub Address)</h3>
+                        <p class="desc">Customize the Cinnamon Lanka Hub receiving and dispatch address shown to suppliers on Order Details and printed on Admin Packing Slips &amp; Shipping Labels.</p>
+                        <div class="ship-grid">
+                            <div>
+                                <label>Hub Desk / Facility Name</label>
+                                <input type="text" name="hub_dispatch_name" value="<?php echo htmlspecialchars($hubAddress['name']); ?>" placeholder="Cinnamon Lanka — Receiving &amp; QC Desk" style="<?php echo $inputStyle; ?>">
+                            </div>
+                            <div>
+                                <label>City</label>
+                                <input type="text" name="hub_dispatch_city" value="<?php echo htmlspecialchars($hubAddress['city']); ?>" placeholder="Batapola" style="<?php echo $inputStyle; ?>">
+                            </div>
+                            <div class="full">
+                                <label>Street / Facility Address</label>
+                                <input type="text" name="hub_dispatch_address" value="<?php echo htmlspecialchars($hubAddress['address']); ?>" placeholder="No. 197/1, Pollawwa, Batapola" style="<?php echo $inputStyle; ?>">
+                            </div>
+                            <div>
+                                <label>Country</label>
+                                <input type="text" name="hub_dispatch_country" value="<?php echo htmlspecialchars($hubAddress['country']); ?>" placeholder="Sri Lanka" style="<?php echo $inputStyle; ?>">
+                            </div>
+                            <div>
+                                <label>Hub Contact Phone</label>
+                                <input type="text" name="hub_dispatch_phone" value="<?php echo htmlspecialchars($hubAddress['phone']); ?>" placeholder="+94 77 777 6492" style="<?php echo $inputStyle; ?>">
+                            </div>
+                            <div class="full">
+                                <label>Hub Contact Email</label>
+                                <input type="email" name="hub_dispatch_email" value="<?php echo htmlspecialchars($hubAddress['email']); ?>" placeholder="info@cinnamonlanka.com" style="<?php echo $inputStyle; ?>">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ship-panel">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:8px;">
+                            <h3 style="margin:0;"><i class="fas fa-boxes" style="color:#B37812;"></i> Supplier Courier / Postal Providers</h3>
+                            <button type="button" onclick="addSupplierCourierRow()" style="padding:7px 14px; background:#FAF6EE; color:#96600A; border:1px solid #ead7b7; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;">
+                                <i class="fas fa-plus"></i> Add Courier Provider
+                            </button>
+                        </div>
+                        <p class="desc">Manage the list of Courier / Postal Providers available to suppliers when uploading waybill slips to send orders to Cinnamon Lanka Hub.</p>
+                        <div id="supplierCourierList" style="display:flex; flex-direction:column; gap:10px;">
+                            <?php foreach ($supplierCourierProviders as $prov): ?>
+                            <div class="courier-prov-row" style="display:grid; grid-template-columns:1fr 1.2fr auto; gap:10px; align-items:center;">
+                                <input type="text" name="courier_providers_name[]" value="<?php echo htmlspecialchars($prov['name']); ?>" placeholder="Provider Value (e.g. Domex)" required style="<?php echo $inputStyle; ?>">
+                                <input type="text" name="courier_providers_label[]" value="<?php echo htmlspecialchars($prov['label']); ?>" placeholder="Display Label (e.g. Domex Domestic Express)" required style="<?php echo $inputStyle; ?>">
+                                <button type="button" onclick="removeSupplierCourierRow(this)" title="Remove provider" style="padding:10px 12px; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:8px; cursor:pointer;">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
                     <button type="submit" style="padding:13px 28px; background:linear-gradient(135deg,#0d1137,#1a1f4e); color:#fff; border:none; border-radius:10px; font-family:Poppins,sans-serif; font-size:14px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:8px;">
                         <i class="fas fa-save"></i> Save Shipping &amp; Courier API Settings
                     </button>
@@ -215,5 +293,26 @@ $inputStyle = 'width:100%; padding:11px 14px; border:1.5px solid #e4e8f0; border
             </div>
         </main>
     </div>
+    <script>
+    function addSupplierCourierRow() {
+        var list = document.getElementById('supplierCourierList');
+        if (!list) return;
+        var row = document.createElement('div');
+        row.className = 'courier-prov-row';
+        row.style.cssText = 'display:grid; grid-template-columns:1fr 1.2fr auto; gap:10px; align-items:center;';
+        row.innerHTML = '<input type="text" name="courier_providers_name[]" placeholder="Provider Value (e.g. Koombiyo)" required style="<?php echo htmlspecialchars($inputStyle, ENT_QUOTES); ?>">' +
+            '<input type="text" name="courier_providers_label[]" placeholder="Display Label (e.g. Koombiyo Express)" required style="<?php echo htmlspecialchars($inputStyle, ENT_QUOTES); ?>">' +
+            '<button type="button" onclick="removeSupplierCourierRow(this)" title="Remove provider" style="padding:10px 12px; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:8px; cursor:pointer;"><i class="fas fa-trash"></i></button>';
+        list.appendChild(row);
+    }
+    function removeSupplierCourierRow(btn) {
+        var list = document.getElementById('supplierCourierList');
+        if (!list || list.querySelectorAll('.courier-prov-row').length <= 1) {
+            alert('At least one supplier courier provider is required.');
+            return;
+        }
+        btn.closest('.courier-prov-row').remove();
+    }
+    </script>
 </body>
 </html>

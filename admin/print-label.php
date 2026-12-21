@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../dal/OrderDAL.php';
+require_once __DIR__ . '/../services/CourierApiService.php';
 require_once __DIR__ . '/../helpers/images.php';
 
 if (!isset($_SESSION['is_admin']) || $_SESSION['is_admin'] !== true) {
@@ -60,6 +61,7 @@ $deliveryNotes = trim((string)($order['notes'] ?? ''));
 $orderValue = 'LKR ' . number_format((float)($order['total'] ?? 0), 0);
 $barcodeValue = preg_replace('/\s+/', '', (string)$order['order_number']);
 $logoUrl = asset_image_url('assets/images/logo.png');
+$hubAddress = (new CourierApiService())->getHubDispatchAddress();
 
 function ezymart_shipping_barcode_svg(string $value): string
 {
@@ -357,9 +359,9 @@ function ezymart_shipping_barcode_svg(string $value): string
                 <img src="<?php echo htmlspecialchars($logoUrl); ?>" alt="<?php echo htmlspecialchars(SITE_NAME); ?>">
             </div>
             <div class="label-company">
-                <strong><?php echo htmlspecialchars(STORE_OWNER); ?></strong>
-                <span><?php echo htmlspecialchars(STORE_LOCATION); ?></span>
-                <span><?php echo htmlspecialchars(STORE_PHONE_1); ?><?php echo STORE_PHONE_2 ? ' / ' . htmlspecialchars(STORE_PHONE_2) : ''; ?></span>
+                <strong><?php echo htmlspecialchars($hubAddress['name']); ?></strong>
+                <span><?php echo htmlspecialchars($hubAddress['address']); ?><?php echo !empty($hubAddress['city']) ? ', ' . htmlspecialchars($hubAddress['city']) : ''; ?></span>
+                <span><?php echo htmlspecialchars($hubAddress['phone']); ?></span>
             </div>
         </div>
 

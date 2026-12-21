@@ -269,9 +269,22 @@ $deliveredOrders = $statusCounts['delivered'] ?? 0;
                             <?php foreach ($orders as $order): 
                                 $items = $orderDAL->getOrderItems($order['id']);
                                 $itemCount = array_sum(array_column($items, 'quantity'));
+                                $shipCountry = strtoupper(trim((string)($order['shipping_country'] ?? 'LK')));
+                                $isIntlOrder = ($shipCountry !== '' && $shipCountry !== 'LK');
+                                $payStatus = strtolower((string)($order['payment_status'] ?? 'pending'));
+                                $payBg = $payStatus === 'paid' ? '#ecfdf5' : ($payStatus === 'failed' ? '#fef2f2' : '#fff7ed');
+                                $payClr = $payStatus === 'paid' ? '#059669' : ($payStatus === 'failed' ? '#dc2626' : '#ea580c');
+                                $ordMeta = lumak_get_order_status_info((string)($order['order_status'] ?? 'pending'));
                             ?>
                             <tr>
-                                <td><span class="order-number">#<?php echo htmlspecialchars($order['order_number']); ?></span></td>
+                                <td>
+                                    <span class="order-number">#<?php echo htmlspecialchars($order['order_number']); ?></span>
+                                    <?php if ($isIntlOrder): ?>
+                                        <div style="font-size:10px; font-weight:700; color:#4f46e5; background:#eef2ff; display:inline-block; padding:2px 7px; border-radius:999px; margin-top:3px;">
+                                            <i class="fas fa-globe"></i> <?php echo htmlspecialchars($shipCountry); ?> &bull; Admin
+                                        </div>
+                                    <?php endif; ?>
+                                </td>
                                 <td>
                                     <strong style="font-size:12px; display:block;"><?php echo htmlspecialchars($order['full_name']); ?></strong>
                                     <small style="color:#888;"><?php echo htmlspecialchars($order['phone']); ?></small>
@@ -279,23 +292,17 @@ $deliveredOrders = $statusCounts['delivered'] ?? 0;
                                 <td><span class="badge-count"><?php echo $itemCount; ?></span></td>
                                 <td><strong style="font-size:13px;">LKR <?php echo number_format($order['total'], 0); ?></strong></td>
                                 <td>
-                                    <select class="payment-status-select" data-prev-payment="<?php echo htmlspecialchars($order['payment_status']); ?>" data-tx-ref="<?php echo htmlspecialchars($order['payment_transaction_ref'] ?? ''); ?>" onchange="handleAdminPaymentStatusChange(this, <?php echo (int)$order['id']; ?>, <?php echo htmlspecialchars(json_encode($order['order_number'])); ?>)">
-                                        <option value="pending" <?php echo $order['payment_status'] === 'pending' ? 'selected' : ''; ?>>Pending</option>
-                                        <option value="paid" <?php echo $order['payment_status'] === 'paid' ? 'selected' : ''; ?>>Paid</option>
-                                        <option value="failed" <?php echo $order['payment_status'] === 'failed' ? 'selected' : ''; ?>>Failed</option>
-                                    </select>
+                                    <span style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:<?php echo $payBg; ?>; color:<?php echo $payClr; ?>;">
+                                        <?php echo ucfirst($payStatus); ?>
+                                    </span>
                                     <?php if (!empty($order['payment_transaction_ref'])): ?>
                                         <div style="font-size:10.5px; color:#059669; font-family:monospace; margin-top:2px;">Ref: <?php echo htmlspecialchars($order['payment_transaction_ref']); ?></div>
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <select class="order-status-select" data-prev-status="<?php echo htmlspecialchars($order['order_status']); ?>" onchange="handleAdminOrderStatusChange(this, <?php echo (int)$order['id']; ?>)">
-                                        <?php foreach ($allOrderStatuses as $stKey => $stMeta): ?>
-                                        <option value="<?php echo htmlspecialchars($stKey); ?>" <?php echo ($order['order_status'] === $stKey) ? 'selected' : ''; ?>>
-                                            <?php echo htmlspecialchars($stMeta['label']); ?>
-                                        </option>
-                                        <?php endforeach; ?>
-                                    </select>
+                                    <span style="display:inline-block; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:<?php echo $ordMeta['badge_bg']; ?>; color:<?php echo $ordMeta['badge_color']; ?>;">
+                                        <?php echo htmlspecialchars($ordMeta['label']); ?>
+                                    </span>
                                 </td>
                                 <td><small style="color:#888;"><?php echo date('M d, Y', strtotime($order['created_at'])); ?></small></td>
                                 <td style="white-space:nowrap;">

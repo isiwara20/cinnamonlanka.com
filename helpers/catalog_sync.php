@@ -1,11 +1,11 @@
 <?php
 /**
- * One-time idempotent catalog taxonomy sync (Categories & Subcategories v2).
+ * One-time idempotent catalog taxonomy sync (Categories & Subcategories v3).
  * Safely remaps existing products before updating categories and subcategories.
  */
 
-if (!function_exists('ezymart_catalog_taxonomy_v2_spec')) {
-    function ezymart_catalog_taxonomy_v2_spec(): array
+if (!function_exists('ezymart_catalog_taxonomy_v3_spec')) {
+    function ezymart_catalog_taxonomy_v3_spec(): array
     {
         return [
             [
@@ -20,20 +20,9 @@ if (!function_exists('ezymart_catalog_taxonomy_v2_spec')) {
                 ],
             ],
             [
-                'name' => 'Ceylon Tea',
-                'slug' => 'ceylon-tea',
-                'sort_order' => 2,
-                'subcategories' => [
-                    ['name' => 'Black Tea', 'slug' => 'black-tea', 'sort_order' => 1],
-                    ['name' => 'Green Tea', 'slug' => 'green-tea', 'sort_order' => 2],
-                    ['name' => 'Flavored Tea', 'slug' => 'flavored-tea', 'sort_order' => 3],
-                    ['name' => 'Herbal Tea', 'slug' => 'herbal-tea', 'sort_order' => 4],
-                ],
-            ],
-            [
                 'name' => 'Ceylon Spices',
                 'slug' => 'ceylon-spices',
-                'sort_order' => 3,
+                'sort_order' => 2,
                 'subcategories' => [
                     ['name' => 'Pepper', 'slug' => 'pepper', 'sort_order' => 1],
                     ['name' => 'Cloves', 'slug' => 'cloves', 'sort_order' => 2],
@@ -42,24 +31,35 @@ if (!function_exists('ezymart_catalog_taxonomy_v2_spec')) {
                 ],
             ],
             [
-                'name' => 'Dehydrated Food',
-                'slug' => 'dehydrated-food',
-                'sort_order' => 4,
+                'name' => 'Herbal & Natural Food',
+                'slug' => 'herbal-natural-food',
+                'sort_order' => 3,
                 'subcategories' => [
-                    ['name' => 'Fruit', 'slug' => 'dehydrated-fruit', 'sort_order' => 1],
-                    ['name' => 'Coconut', 'slug' => 'dehydrated-coconut', 'sort_order' => 2],
-                    ['name' => 'Vegetables', 'slug' => 'dehydrated-vegetables', 'sort_order' => 3],
-                    ['name' => 'Herbs', 'slug' => 'dehydrated-herbs', 'sort_order' => 4],
+                    ['name' => 'Herbal Tea & Infusions', 'slug' => 'herbal-tea', 'sort_order' => 1],
+                    ['name' => 'Fruit', 'slug' => 'dehydrated-fruit', 'sort_order' => 2],
+                    ['name' => 'Coconut', 'slug' => 'dehydrated-coconut', 'sort_order' => 3],
+                    ['name' => 'Vegetables', 'slug' => 'dehydrated-vegetables', 'sort_order' => 4],
+                    ['name' => 'Herbs', 'slug' => 'dehydrated-herbs', 'sort_order' => 5],
                 ],
             ],
             [
                 'name' => 'Herbal Care',
                 'slug' => 'herbal-care',
-                'sort_order' => 5,
+                'sort_order' => 4,
                 'subcategories' => [
                     ['name' => 'Soaps', 'slug' => 'herbal-soaps', 'sort_order' => 1],
                     ['name' => 'Oils', 'slug' => 'herbal-oils', 'sort_order' => 2],
                     ['name' => 'Skin Care', 'slug' => 'skin-care', 'sort_order' => 3],
+                ],
+            ],
+            [
+                'name' => 'Artisan & Handicrafts',
+                'slug' => 'artisan-handicrafts',
+                'sort_order' => 5,
+                'subcategories' => [
+                    ['name' => 'Cinnamon Wood & Cane Craft', 'slug' => 'cinnamon-wood-cane-craft', 'sort_order' => 1],
+                    ['name' => 'Handwoven Textiles & Batiks', 'slug' => 'handwoven-textiles-batiks', 'sort_order' => 2],
+                    ['name' => 'Traditional Masks & Carvings', 'slug' => 'traditional-masks-carvings', 'sort_order' => 3],
                 ],
             ],
             [
@@ -75,8 +75,15 @@ if (!function_exists('ezymart_catalog_taxonomy_v2_spec')) {
     }
 }
 
-if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
-    function ezymart_ensure_catalog_taxonomy_v2(PDO $conn): void
+if (!function_exists('ezymart_catalog_taxonomy_v2_spec')) {
+    function ezymart_catalog_taxonomy_v2_spec(): array
+    {
+        return ezymart_catalog_taxonomy_v3_spec();
+    }
+}
+
+if (!function_exists('ezymart_ensure_catalog_taxonomy_v3')) {
+    function ezymart_ensure_catalog_taxonomy_v3(PDO $conn): void
     {
         static $checked = false;
         if ($checked) {
@@ -85,8 +92,7 @@ if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
         $checked = true;
 
         try {
-            // Check one-time flag in site_settings (if site_settings table exists)
-            $flagStmt = $conn->prepare("SELECT value FROM site_settings WHERE setting_key = 'catalog_taxonomy_v2_applied' LIMIT 1");
+            $flagStmt = $conn->prepare("SELECT value FROM site_settings WHERE setting_key = 'catalog_taxonomy_v3_applied' LIMIT 1");
             $flagStmt->execute();
             if ($flagStmt->fetchColumn() === '1') {
                 return;
@@ -96,7 +102,6 @@ if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
         }
 
         try {
-            // Ensure required tables/columns exist first
             $conn->exec("CREATE TABLE IF NOT EXISTS subcategories (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 category_id INT NOT NULL,
@@ -118,9 +123,8 @@ if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
                 $conn->exec("ALTER TABLE products ADD COLUMN subcategory_id INT NULL DEFAULT NULL AFTER category_id");
             } catch (\Throwable $e) {}
 
-            $spec = ezymart_catalog_taxonomy_v2_spec();
+            $spec = ezymart_catalog_taxonomy_v3_spec();
 
-            // Capture old category slugs -> ids before altering anything
             $oldCatBySlug = [];
             foreach ($conn->query("SELECT id, slug FROM categories")->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 $oldCatBySlug[strtolower((string)$row['slug'])] = (int)$row['id'];
@@ -131,7 +135,6 @@ if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
             $newCatIds = [];
             $newSubIds = [];
 
-            // Upsert categories and subcategories cleanly
             $findCat = $conn->prepare("SELECT id FROM categories WHERE slug = :slug LIMIT 1");
             $insCat = $conn->prepare("INSERT INTO categories (name, slug, sort_order, status) VALUES (:name, :slug, :sort, 'active')");
             $updCat = $conn->prepare("UPDATE categories SET name = :name, sort_order = :sort, status = 'active' WHERE id = :id");
@@ -173,6 +176,8 @@ if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
                 'cinnamon-essential-oils' => ['cat' => 'ceylon-cinnamon', 'sub' => 'cinnamon-oil'],
                 'cinnamon-tea-infusions'  => ['cat' => 'ceylon-cinnamon', 'sub' => 'cinnamon-tea'],
                 'ceylon-spices-blends'    => ['cat' => 'ceylon-spices',   'sub' => null],
+                'ceylon-tea'              => ['cat' => 'herbal-natural-food', 'sub' => 'herbal-tea'],
+                'dehydrated-food'         => ['cat' => 'herbal-natural-food', 'sub' => 'dehydrated-fruit'],
                 'gift-packs-hampers'      => ['cat' => 'gift-packs-hampers', 'sub' => 'cinnamon-gift-pack'],
             ];
             $remapProd = $conn->prepare("UPDATE products SET category_id = :new_cat, subcategory_id = :new_sub WHERE category_id = :old_cat");
@@ -191,7 +196,6 @@ if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
                 }
             }
 
-            // Any remaining product pointing to a non-v2 category falls back to Ceylon Cinnamon
             $keepCatIdList = implode(',', array_map('intval', array_values($newCatIds)));
             $keepSubIdList = implode(',', array_map('intval', array_values($newSubIds)));
             if ($keepCatIdList !== '') {
@@ -201,10 +205,9 @@ if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
                 $conn->exec("DELETE FROM categories WHERE id NOT IN ({$keepCatIdList})");
             }
 
-            // Persist flag in site_settings so admin customizations afterwards are preserved
             try {
                 $flagUpsert = $conn->prepare(
-                    "INSERT INTO site_settings (setting_key, value) VALUES ('catalog_taxonomy_v2_applied', '1')
+                    "INSERT INTO site_settings (setting_key, value) VALUES ('catalog_taxonomy_v3_applied', '1')
                      ON DUPLICATE KEY UPDATE value = '1'"
                 );
                 $flagUpsert->execute();
@@ -215,8 +218,15 @@ if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
             if ($conn->inTransaction()) {
                 $conn->rollBack();
             }
-            error_log('Catalog taxonomy v2 sync error: ' . $e->getMessage());
+            error_log('Catalog taxonomy v3 sync error: ' . $e->getMessage());
         }
+    }
+}
+
+if (!function_exists('ezymart_ensure_catalog_taxonomy_v2')) {
+    function ezymart_ensure_catalog_taxonomy_v2(PDO $conn): void
+    {
+        ezymart_ensure_catalog_taxonomy_v3($conn);
     }
 }
 
@@ -301,68 +311,11 @@ if (!function_exists('ezymart_sample_products_v2_spec')) {
                 'wholesale_price' => 2750.00,
                 'wholesale_moq' => 30,
             ],
-            // 2. Ceylon Tea
+            // 2. Herbal & Natural Food
             [
-                'cat_slug' => 'ceylon-tea',
-                'sub_slug' => 'black-tea',
-                'name' => 'Pure Ceylon Orange Pekoe Black Tea (200g)',
-                'slug' => 'pure-ceylon-orange-pekoe-black-tea-200g',
-                'description' => 'Single-origin whole-leaf Ceylon Orange Pekoe black tea hand-plucked from misty highland estates. Crisp bright liquor with brisk floral aroma.',
-                'price' => 1650.00,
-                'original_price' => 1950.00,
-                'stock' => 75,
-                'image' => 'assets/uploads/products/sample_black_tea.png',
-                'featured' => 1,
-                'sort_order' => 5,
-                'hs_code' => '0902.30.00',
-                'weight_kg' => 0.250,
-                'origin_district' => 'Nuwara Eliya',
-                'certifications' => 'Lion Logo Ceylon Tea, ISO 22000',
-                'wholesale_price' => 1280.00,
-                'wholesale_moq' => 50,
-            ],
-            [
-                'cat_slug' => 'ceylon-tea',
-                'sub_slug' => 'green-tea',
-                'name' => 'Uva Highlands Pure Ceylon Green Tea (100g)',
-                'slug' => 'uva-highlands-pure-ceylon-green-tea-100g',
-                'description' => 'Gently steamed antioxidant-rich whole leaf green tea grown in the scenic Uva hills. Smooth refreshing taste with delicate herbaceous sweetness.',
-                'price' => 1450.00,
-                'original_price' => 1700.00,
-                'stock' => 65,
-                'image' => 'assets/uploads/products/sample_green_tea.png',
-                'featured' => 0,
-                'sort_order' => 6,
-                'hs_code' => '0902.10.00',
-                'weight_kg' => 0.140,
-                'origin_district' => 'Badulla',
-                'certifications' => 'Ceylon Tea Certified, Organic',
-                'wholesale_price' => 1120.00,
-                'wholesale_moq' => 50,
-            ],
-            [
-                'cat_slug' => 'ceylon-tea',
-                'sub_slug' => 'flavored-tea',
-                'name' => 'Ceylon Cinnamon & Vanilla Flavored Tea (100g)',
-                'slug' => 'ceylon-cinnamon-vanilla-flavored-tea-100g',
-                'description' => 'Artisanal loose-leaf Ceylon black tea blended with genuine Ceylon cinnamon bark chips and natural Madagascar-style aromatic vanilla notes.',
-                'price' => 1550.00,
-                'original_price' => 1850.00,
-                'stock' => 55,
-                'image' => 'assets/uploads/products/sample_flavored_tea.png',
-                'featured' => 0,
-                'sort_order' => 7,
-                'hs_code' => '0902.30.00',
-                'weight_kg' => 0.150,
-                'origin_district' => 'Kandy',
-                'certifications' => 'Ceylon Tea Certified, HACCP',
-                'wholesale_price' => 1190.00,
-                'wholesale_moq' => 50,
-            ],
-            [
-                'cat_slug' => 'ceylon-tea',
+                'cat_slug' => 'herbal-natural-food',
                 'sub_slug' => 'herbal-tea',
-                'name' => 'Ceylon Lemongrass & Ginger Herbal Tea (20 Bags)',
+                'name' => 'Ceylon Lemongrass & Ginger Herbal Infusion (20 Bags)',
                 'slug' => 'ceylon-lemongrass-ginger-herbal-tea-20-bags',
                 'description' => 'Caffeine-free botanical infusion combining sun-dried Sri Lankan lemongrass and spicy heirloom ginger for immunity and relaxation.',
                 'price' => 1100.00,
@@ -455,9 +408,9 @@ if (!function_exists('ezymart_sample_products_v2_spec')) {
                 'wholesale_price' => 980.00,
                 'wholesale_moq' => 50,
             ],
-            // 4. Dehydrated Food
+            // 4. Herbal & Natural Food (Fruits, Coconut, Vegetables & Herbs)
             [
-                'cat_slug' => 'dehydrated-food',
+                'cat_slug' => 'herbal-natural-food',
                 'sub_slug' => 'dehydrated-fruit',
                 'name' => 'Dehydrated Ceylon Pineapple & Mango Slices (150g)',
                 'slug' => 'dehydrated-ceylon-pineapple-mango-slices-150g',
@@ -476,7 +429,7 @@ if (!function_exists('ezymart_sample_products_v2_spec')) {
                 'wholesale_moq' => 50,
             ],
             [
-                'cat_slug' => 'dehydrated-food',
+                'cat_slug' => 'herbal-natural-food',
                 'sub_slug' => 'dehydrated-coconut',
                 'name' => 'Crispy Organic Toasted Coconut Chips (200g)',
                 'slug' => 'crispy-organic-toasted-coconut-chips-200g',
@@ -495,7 +448,7 @@ if (!function_exists('ezymart_sample_products_v2_spec')) {
                 'wholesale_moq' => 50,
             ],
             [
-                'cat_slug' => 'dehydrated-food',
+                'cat_slug' => 'herbal-natural-food',
                 'sub_slug' => 'dehydrated-vegetables',
                 'name' => 'Sun-Dried Ceylon Jackfruit & Vegetable Crisps (150g)',
                 'slug' => 'sun-dried-ceylon-jackfruit-vegetable-crisps-150g',
@@ -514,7 +467,7 @@ if (!function_exists('ezymart_sample_products_v2_spec')) {
                 'wholesale_moq' => 50,
             ],
             [
-                'cat_slug' => 'dehydrated-food',
+                'cat_slug' => 'herbal-natural-food',
                 'sub_slug' => 'dehydrated-herbs',
                 'name' => 'Dehydrated Organic Curry Leaves & Moringa (75g)',
                 'slug' => 'dehydrated-organic-curry-leaves-moringa-75g',
@@ -590,6 +543,26 @@ if (!function_exists('ezymart_sample_products_v2_spec')) {
                 'wholesale_price' => 1650.00,
                 'wholesale_moq' => 40,
             ],
+            // 5. Artisan & Handicrafts
+            [
+                'cat_slug' => 'artisan-handicrafts',
+                'sub_slug' => 'cinnamon-wood-cane-craft',
+                'name' => 'Handcrafted Ceylon Cinnamon Wood & Cane Spice Tray',
+                'slug' => 'handcrafted-ceylon-cinnamon-wood-cane-spice-tray',
+                'description' => 'Artisanal Sri Lankan woven cane and seasoned cinnamon wood serving tray hand-finished by master village craftsmen in Galle.',
+                'price' => 3850.00,
+                'original_price' => 4500.00,
+                'stock' => 25,
+                'image' => 'assets/uploads/products/sample_artisan_handicrafts.png',
+                'featured' => 1,
+                'sort_order' => 19,
+                'hs_code' => '4602.12.00',
+                'weight_kg' => 0.550,
+                'origin_district' => 'Galle',
+                'certifications' => 'Fair Trade Artisan Craft, Eco-Friendly',
+                'wholesale_price' => 2950.00,
+                'wholesale_moq' => 15,
+            ],
             // 6. Gift Packs & Hampers
             [
                 'cat_slug' => 'gift-packs-hampers',
@@ -643,7 +616,7 @@ if (!function_exists('ezymart_ensure_sample_products_v2')) {
         $seeded = true;
 
         try {
-            $flagStmt = $conn->prepare("SELECT value FROM site_settings WHERE setting_key = 'sample_products_v2_seeded' LIMIT 1");
+            $flagStmt = $conn->prepare("SELECT value FROM site_settings WHERE setting_key = 'sample_products_v3_seeded' LIMIT 1");
             $flagStmt->execute();
             if ($flagStmt->fetchColumn() === '1') {
                 return;
@@ -730,10 +703,10 @@ if (!function_exists('ezymart_ensure_sample_products_v2')) {
                  LEFT JOIN categories c ON p.category_id = c.id
                  SET p.image = CASE c.slug
                      WHEN 'ceylon-cinnamon' THEN 'assets/uploads/products/sample_cinnamon_quills.png'
-                     WHEN 'ceylon-tea' THEN 'assets/uploads/products/sample_black_tea.png'
                      WHEN 'ceylon-spices' THEN 'assets/uploads/products/sample_black_pepper.png'
-                     WHEN 'dehydrated-food' THEN 'assets/uploads/products/sample_dehydrated_fruit.png'
+                     WHEN 'herbal-natural-food' THEN 'assets/uploads/products/sample_dehydrated_fruit.png'
                      WHEN 'herbal-care' THEN 'assets/uploads/products/sample_herbal_soaps.png'
+                     WHEN 'artisan-handicrafts' THEN 'assets/uploads/products/sample_artisan_handicrafts.png'
                      WHEN 'gift-packs-hampers' THEN 'assets/uploads/products/sample_cinnamon_gift_pack.png'
                      ELSE 'assets/uploads/products/sample_cinnamon_quills.png'
                  END
@@ -741,7 +714,7 @@ if (!function_exists('ezymart_ensure_sample_products_v2')) {
             );
 
             $flagUpsert = $conn->prepare(
-                "INSERT INTO site_settings (setting_key, value) VALUES ('sample_products_v2_seeded', '1')
+                "INSERT INTO site_settings (setting_key, value) VALUES ('sample_products_v3_seeded', '1')
                  ON DUPLICATE KEY UPDATE value = '1'"
             );
             $flagUpsert->execute();

@@ -125,6 +125,14 @@ if ($savedAddressId !== 'new' && !empty($savedAddressId)) {
     }
 }
 
+// Enforce Cash on Delivery (COD) for Sri Lanka deliveries only (Feature 39)
+$isSriLankaDelivery = ($shippingCountry === '' || $shippingCountry === ShippingRatesDAL::SRI_LANKA_CODE);
+if ($paymentMethod === 'cod' && !$isSriLankaDelivery) {
+    $_SESSION['checkout_error'] = 'Cash on Delivery (COD) is only available when the delivery country is Sri Lanka. Please choose Card / Online Payment.';
+    header('Location: ' . BASE_URL . 'checkout.php');
+    exit;
+}
+
 // Recalculate delivery via Courier API service after address/country resolution
 $courierApiService = new CourierApiService();
 $cartWeightKg = CourierApiService::estimateCartWeightKg($cartItems);

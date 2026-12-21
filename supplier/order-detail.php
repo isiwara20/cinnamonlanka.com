@@ -14,12 +14,16 @@ require_once __DIR__ . '/partials/supplier-header.php';
 require_once __DIR__ . '/../dal/OrderDAL.php';
 require_once __DIR__ . '/../dal/CourierDAL.php';
 require_once __DIR__ . '/../dal/SettlementDAL.php';
+require_once __DIR__ . '/../services/CourierApiService.php';
 require_once __DIR__ . '/../helpers/order_notifications.php';
 
 $supplierId = (int)$_SESSION['supplier_id'];
 $orderDAL = new OrderDAL();
 $courierDAL = new CourierDAL();
 $settlementDAL = new SettlementDAL();
+$courierApiService = new CourierApiService();
+$supplierCourierProviders = $courierApiService->getSupplierCourierProviders();
+$hubDispatchAddress = $courierApiService->getHubDispatchAddress();
 $defaultCommRate = $settlementDAL->getDefaultCommissionRate();
 $defaultFeeRate = $settlementDAL->getDefaultPaymentProcessingFeeRate();
 $defaultFixedFee = $settlementDAL->getDefaultPaymentProcessingFixedFee();
@@ -56,6 +60,17 @@ $order = $orderDAL->getById($orderId);
 if (!$order) {
     echo "<div class='alert-error'>Order not found.</div>";
     require_once __DIR__ . '/partials/supplier-footer.php';
+    exit;
+}
+
+// International (non-Sri Lanka) orders are routed directly to Cinnamon Lanka Admin Portal
+$ordCountry = strtoupper(trim((string)($order['shipping_country'] ?? 'LK')));
+if ($ordCountry !== '' && $ordCountry !== 'LK') {
+    $_SESSION['supplier_flash'] = [
+        'type' => 'error',
+        'message' => 'International orders are managed and fulfilled exclusively via the Cinnamon Lanka Admin Portal.'
+    ];
+    header('Location: orders.php');
     exit;
 }
 
@@ -247,14 +262,18 @@ foreach ($supplierItems as $item) {
                         <label style="display:block; font-size:13px; font-weight:500; color:#334155; margin-bottom:6px;">Courier / Postal Provider <span style="color:#ef4444;">*</span></label>
                         <select name="courier_company" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; background:#fff;">
                             <option value="">Select Carrier</option>
-                            <option value="DHL Express" <?php echo ($order['courier_company'] ?? '') === 'DHL Express' ? 'selected' : ''; ?>>DHL Express Worldwide</option>
-                            <option value="FedEx" <?php echo ($order['courier_company'] ?? '') === 'FedEx' ? 'selected' : ''; ?>>FedEx International</option>
-                            <option value="Aramex" <?php echo ($order['courier_company'] ?? '') === 'Aramex' ? 'selected' : ''; ?>>Aramex Global</option>
-                            <option value="Sri Lanka Post EMS" <?php echo ($order['courier_company'] ?? '') === 'Sri Lanka Post EMS' ? 'selected' : ''; ?>>Sri Lanka Post (EMS / Air Mail)</option>
-                            <option value="UPS" <?php echo ($order['courier_company'] ?? '') === 'UPS' ? 'selected' : ''; ?>>UPS Worldwide</option>
-                            <option value="Pronto / Domestic" <?php echo ($order['courier_company'] ?? '') === 'Pronto / Domestic' ? 'selected' : ''; ?>>Pronto / Domestic Courier</option>
-                            <option value="Certis Lanka" <?php echo ($order['courier_company'] ?? '') === 'Certis Lanka' ? 'selected' : ''; ?>>Certis Lanka Courier</option>
-                            <option value="Other" <?php echo ($order['courier_company'] ?? '') === 'Other' ? 'selected' : ''; ?>>Other International Carrier</option>
+                            <?php
+                            $selectedCourier = trim((string)($order['courier_company'] ?? ''));
+                            $seenCourierOpt = false;
+                            foreach ($supplierCourierProviders as $prov):
+                                $isSel = ($selectedCourier === $prov['name']);
+                                if ($isSel) $seenCourierOpt = true;
+                            ?>
+                                <option value="<?php echo htmlspecialchars($prov['name']); ?>" <?php echo $isSel ? 'selected' : ''; ?>><?php echo htmlspecialchars($prov['label']); ?></option>
+                            <?php endforeach; ?>
+                            <?php if ($selectedCourier !== '' && !$seenCourierOpt): ?>
+                                <option value="<?php echo htmlspecialchars($selectedCourier); ?>" selected><?php echo htmlspecialchars($selectedCourier); ?></option>
+                            <?php endif; ?>
                         </select>
                     </div>
                     <div>
@@ -306,12 +325,19 @@ foreach ($supplierItems as $item) {
                 <i class="fas fa-warehouse" style="color:var(--cl-gold); margin-right:8px;"></i> Dispatch Destination (Cinnamon Lanka Hub)
             </h4>
             <div style="font-size:13.5px; line-height:1.65; color:#334155;">
-                <div style="font-weight:700; font-size:14px; color:#1E1510;"><?php echo htmlspecialchars(SITE_NAME); ?> — Receiving &amp; QC Desk</div>
-                <div><?php echo htmlspecialchars(function_exists('store_address') ? store_address() : STORE_LOCATION); ?></div>
-                <div style="font-weight:600; color:var(--cl-gold); margin-top:4px;">Sri Lanka</div>
+                <div style="font-weight:700; font-size:14px; color:#1E1510;"><?php echo htmlspecialchars($hubDispatchAddress['name']); ?></div>
+                <div><?php echo htmlspecialchars($hubDispatchAddress['address']); ?></div>
+                <?php if (!empty($hubDispatchAddress['city'])): ?>
+                <div><?php echo htmlspecialchars($hubDispatchAddress['city']); ?></div>
+                <?php endif; ?>
+                <div style="font-weight:600; color:var(--cl-gold); margin-top:4px;"><?php echo htmlspecialchars($hubDispatchAddress['country'] ?: 'Sri Lanka'); ?></div>
                 <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #e2e8f0; font-size:12.5px; color:#64748b;">
-                    <div><i class="fas fa-phone"></i> <?php echo htmlspecialchars(function_exists('store_phone_1') ? store_phone_1() : STORE_PHONE_1); ?></div>
-                    <div><i class="fas fa-envelope"></i> <?php echo htmlspecialchars(function_exists('store_email') ? store_email() : STORE_EMAIL); ?></div>
+                    <?php if (!empty($hubDispatchAddress['phone'])): ?>
+                    <div><i class="fas fa-phone"></i> <?php echo htmlspecialchars($hubDispatchAddress['phone']); ?></div>
+                    <?php endif; ?>
+                    <?php if (!empty($hubDispatchAddress['email'])): ?>
+                    <div><i class="fas fa-envelope"></i> <?php echo htmlspecialchars($hubDispatchAddress['email']); ?></div>
+                    <?php endif; ?>
                 </div>
                 <div style="margin-top:12px; background:#FAF6EE; border:1px solid #ead7b7; border-radius:8px; padding:10px 12px; font-size:12px; color:#78350f;">
                     <i class="fas fa-user-shield" style="margin-right:4px;"></i> Customer contact details are kept confidential. Label your parcel with Order <strong>#<?php echo htmlspecialchars($order['order_number']); ?></strong> and send to Cinnamon Lanka Hub.

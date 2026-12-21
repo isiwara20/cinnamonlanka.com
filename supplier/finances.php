@@ -181,6 +181,9 @@ $fixedFeeSuffix = $fixedFeeVal > 0 ? ' + LKR ' . number_format($fixedFeeVal, 2) 
                         <tr>
                             <td>
                                 <strong>#SETTLE-<?php echo str_pad($s['id'], 5, '0', STR_PAD_LEFT); ?></strong>
+                                <?php if (!empty($s['invoice_number'])): ?>
+                                    <div style="font-size:11px; font-weight:600; color:#96600A;"><i class="fas fa-file-invoice"></i> <?php echo htmlspecialchars($s['invoice_number']); ?></div>
+                                <?php endif; ?>
                                 <?php if (!empty($s['payment_reference'])): ?>
                                     <div style="font-size:11px; color:#64748b;">Ref: <?php echo htmlspecialchars($s['payment_reference']); ?></div>
                                 <?php endif; ?>

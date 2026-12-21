@@ -23,6 +23,35 @@ class SettlementDAL
         }
         $this->db = $conn;
         $this->settingsDAL = new SiteSettingsDAL();
+        $this->ensureSchema();
+    }
+
+    private function ensureSchema(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+
+        try {
+            $cols = [];
+            foreach ($this->db->query("SHOW COLUMNS FROM supplier_settlements")->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $cols[strtolower((string)$c['Field'])] = true;
+            }
+            if (!isset($cols['order_id'])) {
+                try {
+                    $this->db->exec("ALTER TABLE supplier_settlements ADD COLUMN order_id INT NULL AFTER supplier_id");
+                } catch (\Throwable $e) {}
+            }
+            if (!isset($cols['invoice_number'])) {
+                try {
+                    $this->db->exec("ALTER TABLE supplier_settlements ADD COLUMN invoice_number VARCHAR(64) NULL AFTER order_id");
+                } catch (\Throwable $e) {}
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
     }
 
     public function getDefaultCommissionRate(): float
@@ -299,6 +328,61 @@ class SettlementDAL
     }
 
     /**
+     * Get supplier-linked customer orders / invoices eligible for direct payout selection in Admin Portal.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getSupplierPayableInvoices(?int $supplierId = null): array
+    {
+        $sql = "SELECT
+                    oi.supplier_id,
+                    o.id AS order_id,
+                    o.order_number,
+                    o.order_status,
+                    o.payment_status AS order_payment_status,
+                    o.created_at AS order_date,
+                    SUM(oi.total) AS gross_amount,
+                    SUM(COALESCE(oi.supplier_net_payable, 0)) AS stored_net_payable,
+                    MAX(CASE WHEN oi.settlement_status = 'paid' THEN 1 ELSE 0 END) AS item_paid_flag,
+                    (SELECT COUNT(*) FROM supplier_settlements ss WHERE ss.order_id = o.id AND ss.supplier_id = oi.supplier_id AND ss.payment_status = 'paid') AS settlement_paid_count
+                FROM order_items oi
+                JOIN orders o ON o.id = oi.order_id
+                WHERE oi.supplier_id IS NOT NULL
+                  AND COALESCE(o.order_status, 'pending') NOT IN ('cancelled', 'refunded')";
+        $params = [];
+        if ($supplierId !== null && $supplierId > 0) {
+            $sql .= " AND oi.supplier_id = :sid";
+            $params[':sid'] = $supplierId;
+        }
+        $sql .= " GROUP BY oi.supplier_id, o.id, o.order_number, o.order_status, o.payment_status, o.created_at
+                  ORDER BY o.created_at DESC
+                  LIMIT 300";
+
+        try {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        foreach ($rows as &$r) {
+            $gross = (float)($r['gross_amount'] ?? 0);
+            $storedNet = (float)($r['stored_net_payable'] ?? 0);
+            if ($storedNet <= 0 && $gross > 0) {
+                $ded = $this->calculateDeductions($gross);
+                $storedNet = $ded['net'];
+            }
+            $r['net_payable'] = round($storedNet, 2);
+            $r['invoice_number'] = 'INV-' . ($r['order_number'] ?: $r['order_id']);
+            $r['already_paid'] = ((int)($r['item_paid_flag'] ?? 0) > 0 || (int)($r['settlement_paid_count'] ?? 0) > 0) ? 1 : 0;
+        }
+        unset($r);
+
+        return $rows;
+    }
+
+    /**
      * Record a direct supplier payment made by Cinnamon Lanka from Admin Portal.
      */
     public function createManualPayment(
@@ -309,20 +393,36 @@ class SettlementDAL
         string $paymentMethod = 'bank_transfer',
         ?string $receiptPath = null,
         string $paidDate = '',
-        string $notes = ''
+        string $notes = '',
+        ?int $orderId = null,
+        ?string $invoiceNumber = null
     ): ?int {
         $settlementNumber = 'PAY-' . date('Ymd') . '-' . rand(1000, 9999);
         $paidAt = ($paidDate !== '' && strtotime($paidDate)) ? date('Y-m-d H:i:s', strtotime($paidDate)) : date('Y-m-d H:i:s');
         $today = substr($paidAt, 0, 10);
-        $fullNotes = trim("Payment by Cinnamon Lanka ({$paymentMethod}). " . $notes);
+
+        $invClean = trim((string)$invoiceNumber);
+        if ($orderId !== null && $orderId > 0 && $invClean === '') {
+            try {
+                $ordStmt = $this->db->prepare("SELECT order_number FROM orders WHERE id = :oid LIMIT 1");
+                $ordStmt->execute([':oid' => $orderId]);
+                $ordNum = (string)$ordStmt->fetchColumn();
+                if ($ordNum !== '') {
+                    $invClean = 'INV-' . $ordNum;
+                }
+            } catch (\Throwable $e) {}
+        }
+
+        $invNotePrefix = $invClean !== '' ? "Invoice {$invClean} | " : '';
+        $fullNotes = trim($invNotePrefix . "Payment by Cinnamon Lanka ({$paymentMethod}). " . $notes);
 
         $sql = "INSERT INTO supplier_settlements (
-            settlement_number, supplier_id, period_start, period_end,
+            settlement_number, supplier_id, order_id, invoice_number, period_start, period_end,
             gross_sales_amount, marketplace_commission_amount, payment_processing_fee_amount,
             authorized_adjustments, net_payable_amount, payment_status, payment_reference,
             payment_receipt_path, paid_at, notes, admin_id
         ) VALUES (
-            :num, :sid, :pstart, :pend,
+            :num, :sid, :oid, :inv, :pstart, :pend,
             :gross, 0.00, 0.00, 0.00, :net, 'paid', :ref,
             :rpath, :paid_at, :notes, :aid
         )";
@@ -331,6 +431,8 @@ class SettlementDAL
         $ok = $stmt->execute([
             ':num'     => $settlementNumber,
             ':sid'     => $supplierId,
+            ':oid'     => ($orderId !== null && $orderId > 0) ? $orderId : null,
+            ':inv'     => $invClean !== '' ? $invClean : null,
             ':pstart'  => $today,
             ':pend'    => $today,
             ':gross'   => $amount,
@@ -342,7 +444,24 @@ class SettlementDAL
             ':aid'     => $adminId,
         ]);
 
-        return $ok ? (int)$this->db->lastInsertId() : null;
+        if (!$ok) {
+            return null;
+        }
+
+        $settlementId = (int)$this->db->lastInsertId();
+        if ($orderId !== null && $orderId > 0 && $settlementId > 0) {
+            try {
+                $upd = $this->db->prepare(
+                    "UPDATE order_items SET settlement_status = 'paid', settlement_id = :sid
+                     WHERE order_id = :oid AND supplier_id = :sup_id"
+                );
+                $upd->execute([':sid' => $settlementId, ':oid' => $orderId, ':sup_id' => $supplierId]);
+            } catch (\Throwable $e) {
+                // Non-fatal if column absent
+            }
+        }
+
+        return $settlementId;
     }
 
     public function updatePaymentRecord(

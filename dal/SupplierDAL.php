@@ -33,6 +33,8 @@ class SupplierDAL
             }
             $alterStatements = [
                 'whatsapp_number' => "ALTER TABLE suppliers ADD COLUMN whatsapp_number VARCHAR(30) NULL AFTER phone",
+                'whatsapp_verified' => "ALTER TABLE suppliers ADD COLUMN whatsapp_verified TINYINT(1) NOT NULL DEFAULT 0 AFTER whatsapp_number",
+                'whatsapp_verified_at' => "ALTER TABLE suppliers ADD COLUMN whatsapp_verified_at DATETIME NULL AFTER whatsapp_verified",
                 'province' => "ALTER TABLE suppliers ADD COLUMN province VARCHAR(100) NULL AFTER district",
                 'business_description' => "ALTER TABLE suppliers ADD COLUMN business_description TEXT NULL AFTER province",
                 'email_verified' => "ALTER TABLE suppliers ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 0 AFTER email",
@@ -158,14 +160,14 @@ class SupplierDAL
         $code = $this->generateSupplierCode();
         $sql = "INSERT INTO suppliers (
             supplier_code, type, full_name, business_name, email, email_verified, email_verified_at,
-            phone, whatsapp_number, password,
+            phone, whatsapp_number, whatsapp_verified, whatsapp_verified_at, password,
             nic_passport, business_reg_no, tin_no, address, district, province, business_description, logo,
             bank_name, bank_branch, bank_account_holder, bank_account_number,
             bank_document_path, nic_doc_front, nic_doc_back, br_certificate_path, export_license_path,
             status
         ) VALUES (
             :code, :type, :full_name, :business_name, :email, :email_verified, :email_verified_at,
-            :phone, :whatsapp_number, :password,
+            :phone, :whatsapp_number, :whatsapp_verified, :whatsapp_verified_at, :password,
             :nic_passport, :business_reg_no, :tin_no, :address, :district, :province, :business_description, :logo,
             :bank_name, :bank_branch, :bank_account_holder, :bank_account_number,
             :bank_document_path, :nic_doc_front, :nic_doc_back, :br_certificate_path, :export_license_path,
@@ -173,6 +175,7 @@ class SupplierDAL
         )";
 
         $isEmailVerified = !empty($data['email_verified']) ? 1 : 0;
+        $isWhatsappVerified = !empty($data['whatsapp_verified']) ? 1 : 0;
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
             ':code' => $code,
@@ -184,6 +187,8 @@ class SupplierDAL
             ':email_verified_at' => $isEmailVerified ? ($data['email_verified_at'] ?? date('Y-m-d H:i:s')) : null,
             ':phone' => trim($data['phone'] ?? ''),
             ':whatsapp_number' => trim($data['whatsapp_number'] ?? $data['phone'] ?? ''),
+            ':whatsapp_verified' => $isWhatsappVerified,
+            ':whatsapp_verified_at' => $isWhatsappVerified ? ($data['whatsapp_verified_at'] ?? date('Y-m-d H:i:s')) : null,
             ':password' => password_hash($data['password'], PASSWORD_DEFAULT),
             ':nic_passport' => trim($data['nic_passport'] ?? ''),
             ':business_reg_no' => trim($data['business_reg_no'] ?? ''),
@@ -237,7 +242,7 @@ class SupplierDAL
     {
         $fields = [];
         $params = [':id' => $id];
-        $allowed = ['full_name', 'business_name', 'phone', 'whatsapp_number', 'address', 'district', 'province', 'business_description', 'logo',
+        $allowed = ['full_name', 'business_name', 'phone', 'whatsapp_number', 'whatsapp_verified', 'whatsapp_verified_at', 'address', 'district', 'province', 'business_description', 'logo',
                     'bank_name', 'bank_branch', 'bank_account_holder', 'bank_account_number',
                     'nic_doc_front', 'br_certificate_path', 'bank_document_path', 'email_verified', 'email_verified_at'];
         foreach ($allowed as $f) {

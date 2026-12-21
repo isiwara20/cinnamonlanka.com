@@ -27,11 +27,15 @@ if (function_exists('admin_flash_consume')) {
     }
 }
 
-// Handle admin RFQ update
+// Handle admin RFQ update / quotation creation
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_once __DIR__ . '/../controllers/RfqController.php';
     $controller = new RfqController();
-    $controller->updateAdminRfq();
+    if (($_POST['action'] ?? '') === 'create_quotation') {
+        $controller->createQuotation();
+    } else {
+        $controller->updateAdminRfq();
+    }
 }
 
 $rfqs = $rfqDAL->getAll();
@@ -134,6 +138,9 @@ $suppliers = $supplierDAL->getAll('verified');
                                         <tr style="border-bottom:1px solid #f1f5f9;">
                                             <td style="padding:14px 18px;">
                                                 <strong><?php echo htmlspecialchars($rfqNumber); ?></strong>
+                                                <?php if (!empty($rfq['quotation_number'])): ?>
+                                                    <div style="font-size:11px; font-weight:700; color:#059669;"><i class="fas fa-file-invoice-dollar"></i> <?php echo htmlspecialchars($rfq['quotation_number']); ?></div>
+                                                <?php endif; ?>
                                                 <div style="font-size:11px; color:#64748b;"><?php echo !empty($rfq['created_at']) ? date('M d, Y', strtotime($rfq['created_at'])) : ''; ?></div>
                                             </td>
                                             <td style="padding:14px 18px;">
@@ -141,11 +148,20 @@ $suppliers = $supplierDAL->getAll('verified');
                                                 <?php if ($companyName !== ''): ?>
                                                     <div style="font-size:12px; color:#64748b;"><?php echo htmlspecialchars($companyName); ?></div>
                                                 <?php endif; ?>
-                                                <span style="font-size:11px; color:var(--admin-btn-color, #B37812);"><i class="fas fa-globe"></i> <?php echo htmlspecialchars($country); ?></span>
+                                                <?php if (!empty($rfq['email']) || !empty($rfq['phone'])): ?>
+                                                    <div style="font-size:11px; color:#475569; margin-top:2px;">
+                                                        <?php echo htmlspecialchars($rfq['email'] ?? ''); ?>
+                                                        <?php if (!empty($rfq['phone'])): ?> &bull; <?php echo htmlspecialchars($rfq['phone']); ?><?php endif; ?>
+                                                    </div>
+                                                <?php endif; ?>
+                                                <span style="font-size:11px; color:var(--admin-btn-color, #B37812);"><i class="fas fa-globe"></i> <?php echo htmlspecialchars($country); ?><?php echo !empty($rfq['destination_port']) ? ' (' . htmlspecialchars($rfq['destination_port']) . ')' : ''; ?></span>
                                             </td>
                                             <td style="padding:14px 18px;">
                                                 <div style="font-weight:600;"><?php echo htmlspecialchars($productInterest); ?></div>
                                                 <span style="font-size:12px; color:#1E1510;"><?php echo htmlspecialchars($qty . $unit); ?></span>
+                                                <?php if (!empty($rfq['target_price'])): ?>
+                                                    <div style="font-size:11px; color:#64748b;">Target: <?php echo htmlspecialchars(($rfq['currency'] ?? 'USD') . ' ' . number_format((float)$rfq['target_price'], 2)); ?></div>
+                                                <?php endif; ?>
                                             </td>
                                             <td style="padding:14px 18px;">
                                                 <?php if (!empty($rfq['supplier_name'])): ?>
@@ -157,8 +173,8 @@ $suppliers = $supplierDAL->getAll('verified');
                                             </td>
                                             <td style="padding:14px 18px;">
                                                 <?php if (!empty($rfq['quoted_price'])): ?>
-                                                    <strong style="color:#059669; font-size:13.5px;"><?php echo htmlspecialchars($rfq['currency'] ?? 'USD'); ?> <?php echo number_format((float)$rfq['quoted_price'], 2); ?></strong>
-                                                    <div style="font-size:11px; color:#64748b;">Lead: <?php echo htmlspecialchars($rfq['quoted_lead_time'] ?? '14 days'); ?></div>
+                                                    <strong style="color:#059669; font-size:13.5px;"><?php echo htmlspecialchars($rfq['quoted_currency'] ?? $rfq['currency'] ?? 'USD'); ?> <?php echo number_format((float)$rfq['quoted_price'], 2); ?></strong>
+                                                    <div style="font-size:11px; color:#64748b;">/ <?php echo htmlspecialchars($rfq['quoted_unit'] ?? ($rfq['unit'] ?? 'kg')); ?> &bull; <?php echo htmlspecialchars($rfq['quoted_lead_time'] ?? '14 days'); ?></div>
                                                 <?php else: ?>
                                                     <span style="color:#d97706; font-size:12px;">Awaiting Quote</span>
                                                 <?php endif; ?>
@@ -168,10 +184,18 @@ $suppliers = $supplierDAL->getAll('verified');
                                                     <?php echo $statusLabel; ?>
                                                 </span>
                                             </td>
-                                            <td style="padding:14px 18px; text-align:right;">
-                                                <button onclick="openRfqModal(<?php echo htmlspecialchars(json_encode($rfq), ENT_QUOTES, 'UTF-8'); ?>)" style="background:var(--admin-btn-color, #B37812); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-size:12px; cursor:pointer; font-weight:600;">
-                                                    <i class="fas fa-edit"></i> Manage
+                                            <td style="padding:14px 18px; text-align:right; white-space:nowrap;">
+                                                <button onclick="openRfqModal(<?php echo htmlspecialchars(json_encode($rfq), ENT_QUOTES, 'UTF-8'); ?>)" style="background:#1E1510; color:#fff; border:none; padding:6px 10px; border-radius:6px; font-size:12px; cursor:pointer; font-weight:600; margin-right:4px;">
+                                                    <i class="fas fa-eye"></i> Details
                                                 </button>
+                                                <button onclick="openQuotationModal(<?php echo htmlspecialchars(json_encode($rfq), ENT_QUOTES, 'UTF-8'); ?>)" style="background:var(--admin-btn-color, #B37812); color:#fff; border:none; padding:6px 10px; border-radius:6px; font-size:12px; cursor:pointer; font-weight:600;">
+                                                    <i class="fas fa-file-invoice-dollar"></i> <?php echo !empty($rfq['quotation_number']) ? 'Edit Quote' : 'Quote'; ?>
+                                                </button>
+                                                <?php if (!empty($rfq['quoted_price'])): ?>
+                                                <a href="rfq-quotation.php?id=<?php echo (int)$rfq['id']; ?>" target="_blank" style="background:#f1f5f9; color:#334155; padding:6px 9px; border-radius:6px; font-size:12px; text-decoration:none; font-weight:600; margin-left:4px;" title="Print Proforma Quotation">
+                                                    <i class="fas fa-print"></i>
+                                                </a>
+                                                <?php endif; ?>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -185,20 +209,29 @@ $suppliers = $supplierDAL->getAll('verified');
         </main>
     </div>
 
-    <!-- RFQ MANAGE MODAL -->
+    <!-- RFQ DETAILS & STATUS MODAL -->
     <div id="rfqModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
-        <div style="background:#fff; border-radius:12px; max-width:600px; width:100%; padding:24px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 40px rgba(0,0,0,0.2);">
+        <div style="background:#fff; border-radius:12px; max-width:680px; width:100%; padding:24px; max-height:92vh; overflow-y:auto; box-shadow:0 20px 40px rgba(0,0,0,0.2);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
                 <h3 style="font-size:17px; font-weight:700; color:#1E1510; margin:0;" id="rfqModalTitle">Manage RFQ</h3>
                 <button onclick="document.getElementById('rfqModal').style.display='none'" style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">&times;</button>
             </div>
 
-            <div style="background:#f8fafc; border-radius:8px; padding:14px; margin-bottom:16px; font-size:13.5px; line-height:1.6;">
-                <div><strong>Buyer:</strong> <span id="rfqModalBuyer"></span></div>
-                <div><strong>Product Interest:</strong> <span id="rfqModalProduct"></span></div>
-                <div><strong>Target Volume:</strong> <span id="rfqModalVolume"></span></div>
-                <div><strong>Destination Port:</strong> <span id="rfqModalPort"></span></div>
-                <div style="margin-top:6px;"><strong>Buyer Notes:</strong> <span id="rfqModalNotes"></span></div>
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:18px; font-size:13px; line-height:1.6;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px 18px;">
+                    <div><strong>Full Name:</strong> <span id="rfqModalBuyerName"></span></div>
+                    <div><strong>Company Name:</strong> <span id="rfqModalCompany"></span></div>
+                    <div><strong>Business Email:</strong> <span id="rfqModalEmail"></span></div>
+                    <div><strong>Phone / WhatsApp:</strong> <span id="rfqModalPhone"></span></div>
+                    <div><strong>Destination Country:</strong> <span id="rfqModalCountry"></span></div>
+                    <div><strong>Destination Port / Airport:</strong> <span id="rfqModalPort"></span></div>
+                    <div><strong>Product Interest:</strong> <span id="rfqModalProduct"></span></div>
+                    <div><strong>Estimated Volume &amp; Unit:</strong> <span id="rfqModalVolume"></span></div>
+                    <div><strong>Buyer Target Price:</strong> <span id="rfqModalTargetPrice"></span></div>
+                    <div><strong>Preferred Currency:</strong> <span id="rfqModalCurrency"></span></div>
+                    <div style="grid-column:1 / -1;"><strong>Packaging Preferences:</strong> <span id="rfqModalPackaging"></span></div>
+                    <div style="grid-column:1 / -1;"><strong>Technical Specs &amp; Certifications:</strong><div id="rfqModalNotes" style="margin-top:4px; white-space:pre-wrap; background:#fff; padding:8px 10px; border-radius:6px; border:1px solid #e2e8f0;"></div></div>
+                </div>
             </div>
 
             <form method="POST" action="rfq.php">
@@ -236,9 +269,107 @@ $suppliers = $supplierDAL->getAll('verified');
                     <textarea name="admin_notes" id="rfqModalAdminNotes" rows="3" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13px;" placeholder="Export desk comments or logistics coordination notes..."></textarea>
                 </div>
 
-                <div style="display:flex; justify-content:flex-end; gap:10px;">
-                    <button type="button" onclick="document.getElementById('rfqModal').style.display='none'" style="padding:10px 16px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; cursor:pointer;">Cancel</button>
-                    <button type="submit" style="background:var(--admin-btn-color, #B37812); color:#fff; border:none; padding:10px 20px; border-radius:6px; font-weight:600; cursor:pointer;">Update RFQ</button>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                    <button type="button" onclick="switchRfqToQuotation()" style="background:#059669; color:#fff; border:none; padding:10px 16px; border-radius:6px; font-weight:600; cursor:pointer;">
+                        <i class="fas fa-file-invoice-dollar"></i> Create Official Quotation
+                    </button>
+                    <div style="display:flex; gap:10px;">
+                        <button type="button" onclick="document.getElementById('rfqModal').style.display='none'" style="padding:10px 16px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; cursor:pointer;">Cancel</button>
+                        <button type="submit" style="background:var(--admin-btn-color, #B37812); color:#fff; border:none; padding:10px 20px; border-radius:6px; font-weight:600; cursor:pointer;">Update RFQ</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CREATE / SEND QUOTATION MODAL -->
+    <div id="quotationModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.55); z-index:10000; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+        <div style="background:#fff; border-radius:12px; max-width:640px; width:100%; padding:24px; max-height:92vh; overflow-y:auto; box-shadow:0 20px 45px rgba(0,0,0,0.22);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #f1f5f9; padding-bottom:10px;">
+                <h3 style="font-size:17px; font-weight:700; color:#1E1510; margin:0;" id="qtModalTitle"><i class="fas fa-file-invoice-dollar" style="color:#059669; margin-right:6px;"></i> Create Wholesale Quotation</h3>
+                <button onclick="document.getElementById('quotationModal').style.display='none'" style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">&times;</button>
+            </div>
+
+            <div style="background:#FFFDF8; border:1px solid #ead7b7; border-radius:8px; padding:12px 14px; margin-bottom:16px; font-size:12.5px; color:#334155;">
+                <strong id="qtSummaryHeader"></strong>
+                <div id="qtSummarySub" style="color:#64748b; margin-top:2px;"></div>
+            </div>
+
+            <form method="POST" action="rfq.php">
+                <input type="hidden" name="action" value="create_quotation">
+                <input type="hidden" name="rfq_id" id="qtModalRfqId">
+
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Assign Verified Supplier (Optional)</label>
+                    <select name="supplier_id" id="qtModalSupplier" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+                        <option value="">Direct Export Desk (Cinnamon Lanka)</option>
+                        <?php foreach ($suppliers as $s): ?>
+                            <option value="<?php echo $s['id']; ?>"><?php echo htmlspecialchars($s['business_name'] ?: $s['full_name']); ?> (<?php echo htmlspecialchars($s['supplier_code']); ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1.2fr 0.9fr 1fr; gap:12px; margin-bottom:14px;">
+                    <div>
+                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Quoted Price <span style="color:#ef4444;">*</span></label>
+                        <input type="number" step="0.01" min="0.01" name="quoted_price" id="qtModalPrice" required placeholder="e.g. 24.50" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Currency</label>
+                        <select name="quoted_currency" id="qtModalCurrency" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+                            <option value="USD">USD ($)</option>
+                            <option value="EUR">EUR (€)</option>
+                            <option value="GBP">GBP (£)</option>
+                            <option value="AUD">AUD (A$)</option>
+                            <option value="LKR">LKR (Rs)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Pricing Unit</label>
+                        <select name="quoted_unit" id="qtModalUnit" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff;">
+                            <option value="kg">per kg</option>
+                            <option value="MT">per MT</option>
+                            <option value="cartons">per carton</option>
+                            <option value="liters">per liter</option>
+                            <option value="total lot">Total Order Lot</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:14px;">
+                    <div>
+                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Incoterms / Delivery</label>
+                        <input type="text" name="delivery_terms" id="qtModalTerms" placeholder="e.g. FOB Colombo / CIF" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Lead Time</label>
+                        <input type="text" name="quoted_lead_time" id="qtModalLeadTime" placeholder="e.g. 10-14 business days" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Valid Until</label>
+                        <input type="date" name="valid_until" id="qtModalValidUntil" value="<?php echo date('Y-m-d', strtotime('+14 days')); ?>" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;">
+                    </div>
+                </div>
+
+                <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Quotation Terms, Banking &amp; Inspection Notes</label>
+                    <textarea name="admin_notes" id="qtModalNotes" rows="3" style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13px;" placeholder="Include payment terms (TT / LC), phytosanitary certificate details, packaging confirmation..."></textarea>
+                </div>
+
+                <div style="margin-bottom:18px;">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:#1E1510; cursor:pointer;">
+                        <input type="hidden" name="send_email" value="0">
+                        <input type="checkbox" name="send_email" value="1" checked>
+                        Send Official Proforma Quotation Email to Buyer Immediately
+                    </label>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                    <a id="qtPrintLink" href="#" target="_blank" style="display:none; padding:10px 14px; background:#f1f5f9; color:#334155; border-radius:6px; font-size:12.5px; font-weight:600; text-decoration:none;"><i class="fas fa-print"></i> Print Slip</a>
+                    <div style="display:flex; gap:10px; margin-left:auto;">
+                        <button type="button" onclick="document.getElementById('quotationModal').style.display='none'" style="padding:10px 16px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; cursor:pointer;">Cancel</button>
+                        <button type="submit" style="background:#059669; color:#fff; border:none; padding:10px 20px; border-radius:6px; font-weight:600; cursor:pointer;"><i class="fas fa-paper-plane"></i> Save &amp; Issue Quotation</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -270,17 +401,27 @@ $suppliers = $supplierDAL->getAll('verified');
         }
     });
 
+    var currentRfqObj = null;
+
     function openRfqModal(rfq) {
+        currentRfqObj = rfq;
         document.getElementById('rfqModalId').value = rfq.id || '';
-        document.getElementById('rfqModalTitle').innerText = 'Manage: ' + (rfq.rfq_number || '');
-        var buyer = (rfq.buyer_name || rfq.full_name || 'Buyer') + ' (' + (rfq.company_name || rfq.country || 'Global') + ')';
-        document.getElementById('rfqModalBuyer').innerText = buyer;
+        document.getElementById('rfqModalTitle').innerText = 'RFQ Details: ' + (rfq.rfq_number || '') + (rfq.quotation_number ? (' (' + rfq.quotation_number + ')') : '');
+        document.getElementById('rfqModalBuyerName').innerText = rfq.buyer_name || rfq.full_name || '-';
+        document.getElementById('rfqModalCompany').innerText = rfq.company_name || 'Not Specified';
+        document.getElementById('rfqModalEmail').innerText = rfq.email || '-';
+        document.getElementById('rfqModalPhone').innerText = rfq.phone || 'Not Provided';
+        document.getElementById('rfqModalCountry').innerText = rfq.country || 'Global';
+        document.getElementById('rfqModalPort').innerText = rfq.destination_port || 'Standard CIF / FOB';
         document.getElementById('rfqModalProduct').innerText = rfq.product_name || rfq.product_interest || rfq.catalog_product_name || 'Ceylon Cinnamon';
         var qty = rfq.target_quantity || rfq.estimated_quantity || 'Bulk';
-        var unit = (rfq.unit && !qty.includes(rfq.unit)) ? ' ' + rfq.unit : '';
+        var unit = (rfq.unit && !String(qty).includes(rfq.unit)) ? ' ' + rfq.unit : '';
         document.getElementById('rfqModalVolume').innerText = qty + unit;
-        document.getElementById('rfqModalPort').innerText = rfq.destination_port || 'Standard CIF / FOB';
-        document.getElementById('rfqModalNotes').innerText = rfq.specifications || rfq.quoted_notes || 'None';
+        var curr = rfq.currency || 'USD';
+        document.getElementById('rfqModalTargetPrice').innerText = rfq.target_price ? (curr + ' ' + Number(rfq.target_price).toFixed(2)) : 'Open / Best Offer';
+        document.getElementById('rfqModalCurrency').innerText = curr;
+        document.getElementById('rfqModalPackaging').innerText = rfq.packaging_requirements || 'Standard Export Packaging';
+        document.getElementById('rfqModalNotes').innerText = rfq.specifications || 'No additional technical specifications provided.';
         document.getElementById('rfqModalSupplier').value = rfq.supplier_id || '';
 
         var st = rfq.status || 'submitted';
@@ -292,6 +433,46 @@ $suppliers = $supplierDAL->getAll('verified');
         document.getElementById('rfqModalQuotedPrice').value = rfq.quoted_price || '';
         document.getElementById('rfqModalAdminNotes').value = rfq.admin_notes || rfq.quoted_notes || '';
         document.getElementById('rfqModal').style.display = 'flex';
+    }
+
+    function switchRfqToQuotation() {
+        document.getElementById('rfqModal').style.display = 'none';
+        if (currentRfqObj) openQuotationModal(currentRfqObj);
+    }
+
+    function openQuotationModal(rfq) {
+        currentRfqObj = rfq;
+        document.getElementById('qtModalRfqId').value = rfq.id || '';
+        document.getElementById('qtModalTitle').innerHTML = '<i class="fas fa-file-invoice-dollar" style="color:#059669; margin-right:6px;"></i> '
+            + (rfq.quotation_number ? ('Edit Quotation ' + rfq.quotation_number) : ('Create Quotation for ' + (rfq.rfq_number || 'RFQ')));
+        var qty = rfq.target_quantity || rfq.estimated_quantity || 'Bulk';
+        var unit = (rfq.unit && !String(qty).includes(rfq.unit)) ? ' ' + rfq.unit : '';
+        document.getElementById('qtSummaryHeader').innerText = (rfq.buyer_name || rfq.full_name || 'Buyer')
+            + (rfq.company_name ? (' — ' + rfq.company_name) : '') + ' (' + (rfq.country || 'Global') + ')';
+        document.getElementById('qtSummarySub').innerText = (rfq.product_name || rfq.product_interest || 'Export Product')
+            + ' • Volume: ' + qty + unit
+            + (rfq.destination_port ? (' • Port: ' + rfq.destination_port) : '')
+            + (rfq.target_price ? (' • Target Price: ' + (rfq.currency || 'USD') + ' ' + rfq.target_price) : '');
+
+        document.getElementById('qtModalSupplier').value = rfq.supplier_id || '';
+        document.getElementById('qtModalPrice').value = rfq.quoted_price || rfq.target_price || '';
+        document.getElementById('qtModalCurrency').value = rfq.quoted_currency || rfq.currency || 'USD';
+        document.getElementById('qtModalUnit').value = rfq.quoted_unit || rfq.unit || 'kg';
+        document.getElementById('qtModalTerms').value = rfq.delivery_terms || (rfq.destination_port ? ('CIF ' + rfq.destination_port) : 'FOB Colombo');
+        document.getElementById('qtModalLeadTime').value = rfq.quoted_lead_time || '10-14 business days';
+        if (rfq.valid_until) document.getElementById('qtModalValidUntil').value = rfq.valid_until;
+        document.getElementById('qtModalNotes').value = rfq.quoted_notes || rfq.admin_notes || '';
+
+        var pLink = document.getElementById('qtPrintLink');
+        if (pLink) {
+            if (rfq.quoted_price && rfq.id) {
+                pLink.href = 'rfq-quotation.php?id=' + rfq.id;
+                pLink.style.display = 'inline-flex';
+            } else {
+                pLink.style.display = 'none';
+            }
+        }
+        document.getElementById('quotationModal').style.display = 'flex';
     }
     </script>
 </body>

@@ -233,6 +233,53 @@ class RfqController {
 
         $this->redirect(BASE_URL . 'admin/rfq.php');
     }
+
+    /**
+     * Admin creates and sends an official B2B Proforma Quotation from an RFQ
+     */
+    public function createQuotation(): void
+    {
+        if (session_status() === PHP_SESSION_NONE) session_start();
+        if (empty($_SESSION['admin_logged_in']) && empty($_SESSION['is_admin'])) {
+            $this->redirect(BASE_URL . 'admin/login.php');
+        }
+
+        $rfqId = intval($_POST['rfq_id'] ?? 0);
+        $quotedPrice = floatval($_POST['quoted_price'] ?? 0);
+        if ($rfqId <= 0 || $quotedPrice <= 0) {
+            $_SESSION['admin_error'] = 'Please enter a valid positive quoted price to generate the quotation.';
+            $this->redirect(BASE_URL . 'admin/rfq.php');
+        }
+
+        $quoteData = [
+            'supplier_id'      => !empty($_POST['supplier_id']) ? intval($_POST['supplier_id']) : null,
+            'quoted_price'     => $quotedPrice,
+            'quoted_currency'  => trim((string)($_POST['quoted_currency'] ?? 'USD')),
+            'quoted_unit'      => trim((string)($_POST['quoted_unit'] ?? 'kg')),
+            'quoted_lead_time' => trim((string)($_POST['quoted_lead_time'] ?? '10-14 business days')),
+            'delivery_terms'   => trim((string)($_POST['delivery_terms'] ?? 'FOB Colombo')),
+            'valid_until'      => trim((string)($_POST['valid_until'] ?? '')),
+            'admin_notes'      => trim((string)($_POST['admin_notes'] ?? '')),
+        ];
+
+        $qtNumber = $this->rfqDAL->createQuotation($rfqId, $quoteData);
+        if ($qtNumber) {
+            $sendEmail = !isset($_POST['send_email']) || $_POST['send_email'] === '1';
+            $rfq = $this->rfqDAL->getById($rfqId);
+            if ($rfq && $sendEmail) {
+                $rfqCopy = $rfq;
+                $notesCopy = $quoteData['admin_notes'];
+                AsyncMailQueue::add(function () use ($rfqCopy, $notesCopy) {
+                    ezymart_rfq_notify_buyer_status_update($rfqCopy, 'quoted', $notesCopy);
+                });
+            }
+            $_SESSION['admin_success'] = "Proforma Quotation {$qtNumber} created successfully" . ($sendEmail ? ' and emailed to the buyer.' : '.');
+        } else {
+            $_SESSION['admin_error'] = 'Failed to create quotation for this RFQ.';
+        }
+
+        $this->redirect(BASE_URL . 'admin/rfq.php');
+    }
 }
 
 // Request dispatcher
@@ -243,6 +290,7 @@ if (!empty($action)) {
         'submit', 'customer_rfq' => $rfqCtrl->submitCustomerRfq(),
         'supplier_quote', 'quote' => $rfqCtrl->submitSupplierQuote(),
         'update_admin', 'admin_update' => $rfqCtrl->updateAdminRfq(),
+        'create_quotation' => $rfqCtrl->createQuotation(),
         default => null
     };
 }

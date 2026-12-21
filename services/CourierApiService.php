@@ -19,10 +19,72 @@ class CourierApiService
         'aramex' => 'Aramex Global',
     ];
 
+    public const DEFAULT_SUPPLIER_COURIER_PROVIDERS = [
+        ['name' => 'DHL Express', 'label' => 'DHL Express Worldwide'],
+        ['name' => 'FedEx', 'label' => 'FedEx International'],
+        ['name' => 'Aramex', 'label' => 'Aramex Global'],
+        ['name' => 'Sri Lanka Post EMS', 'label' => 'Sri Lanka Post (EMS / Air Mail)'],
+        ['name' => 'UPS', 'label' => 'UPS Worldwide'],
+        ['name' => 'Pronto / Domestic', 'label' => 'Pronto / Domestic Courier'],
+        ['name' => 'Certis Lanka', 'label' => 'Certis Lanka Courier'],
+        ['name' => 'Other', 'label' => 'Other International Carrier'],
+    ];
+
     public function __construct()
     {
         $this->settings = new SiteSettingsDAL();
         $this->shippingDAL = new ShippingRatesDAL();
+    }
+
+    public function getHubDispatchAddress(): array
+    {
+        $defaultName = (defined('SITE_NAME') ? SITE_NAME : 'Cinnamon Lanka') . ' — Receiving & QC Desk';
+        $defaultAddr = function_exists('store_address') ? (string)store_address() : (defined('STORE_LOCATION') ? (string)STORE_LOCATION : '');
+        $defaultCity = (string)($this->settings->get('courier_origin_city', 'Batapola') ?? 'Batapola');
+        $defaultPhone = function_exists('store_phone_1') ? (string)store_phone_1() : (defined('STORE_PHONE_1') ? (string)STORE_PHONE_1 : '');
+        $defaultEmail = function_exists('store_email') ? (string)store_email() : (defined('STORE_EMAIL') ? (string)STORE_EMAIL : '');
+
+        $name = trim((string)($this->settings->get('hub_dispatch_name', '') ?? ''));
+        $address = trim((string)($this->settings->get('hub_dispatch_address', '') ?? ''));
+        $city = trim((string)($this->settings->get('hub_dispatch_city', '') ?? ''));
+        $country = trim((string)($this->settings->get('hub_dispatch_country', '') ?? ''));
+        $phone = trim((string)($this->settings->get('hub_dispatch_phone', '') ?? ''));
+        $email = trim((string)($this->settings->get('hub_dispatch_email', '') ?? ''));
+
+        return [
+            'name'    => $name !== '' ? $name : $defaultName,
+            'address' => $address !== '' ? $address : $defaultAddr,
+            'city'    => $city !== '' ? $city : ($defaultCity !== '' ? $defaultCity : 'Batapola'),
+            'country' => $country !== '' ? $country : 'Sri Lanka',
+            'phone'   => $phone !== '' ? $phone : $defaultPhone,
+            'email'   => $email !== '' ? $email : $defaultEmail,
+        ];
+    }
+
+    /**
+     * @return array<int, array{name: string, label: string}>
+     */
+    public function getSupplierCourierProviders(): array
+    {
+        $raw = (string)($this->settings->get('supplier_courier_providers', '') ?? '');
+        if ($raw !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded) && !empty($decoded)) {
+                $clean = [];
+                foreach ($decoded as $row) {
+                    if (!is_array($row)) continue;
+                    $name = trim((string)($row['name'] ?? ''));
+                    $label = trim((string)($row['label'] ?? $name));
+                    if ($name !== '') {
+                        $clean[] = ['name' => $name, 'label' => $label !== '' ? $label : $name];
+                    }
+                }
+                if (!empty($clean)) {
+                    return $clean;
+                }
+            }
+        }
+        return self::DEFAULT_SUPPLIER_COURIER_PROVIDERS;
     }
 
     public function getConfig(): array
@@ -100,11 +162,31 @@ class CourierApiService
 
         $baseStoreFee = $this->shippingDAL->calculateFee($countryCode, $subtotal);
 
-        // Try live Carrier Rating API when API credentials are configured and shipping internationally or API explicitly active
+        // When Courier API integration is unchecked/disabled in Admin, hide courier service options
+        // and display only Economy Shipping from configured country/domestic zone rates.
+        if (!$cfg['enabled']) {
+            $economyQuote = [
+                'code'    => 'standard',
+                'label'   => 'Economy Shipping',
+                'carrier' => 'Economy Shipping',
+                'fee'     => $baseStoreFee,
+                'eta'     => $countryCode === ShippingRatesDAL::SRI_LANKA_CODE ? '1 - 3 business days' : '5 - 10 business days',
+            ];
+            return [
+                'api_enabled'    => false,
+                'provider'       => '',
+                'provider_label' => 'Economy Shipping',
+                'source'         => 'zone_rates',
+                'weight_kg'      => $weightKg,
+                'quotes'         => [$economyQuote],
+            ];
+        }
+
+        // Try live Carrier Rating API when API credentials are configured and shipping internationally
         $liveQuotes = null;
         $source = 'carrier_rate_table';
 
-        if ($cfg['enabled'] && $cfg['api_key'] !== '' && $cfg['api_secret'] !== '' && $countryCode !== ShippingRatesDAL::SRI_LANKA_CODE) {
+        if ($cfg['api_key'] !== '' && $cfg['api_secret'] !== '' && $countryCode !== ShippingRatesDAL::SRI_LANKA_CODE) {
             $liveQuotes = $this->fetchLiveRatesFromCarrier($cfg, $providerKey, $countryCode, $destCity, $destPostal, $weightKg);
             if (!empty($liveQuotes)) {
                 $source = 'live_api';
@@ -116,6 +198,7 @@ class CourierApiService
         }
 
         return [
+            'api_enabled'    => true,
             'provider'       => $providerKey,
             'provider_label' => $providerLabel,
             'source'         => $source,
@@ -172,8 +255,8 @@ class CourierApiService
             return [
                 [
                     'code'    => 'standard',
-                    'label'   => 'Standard Islandwide Delivery',
-                    'carrier' => 'Cinnamon Lanka Domestic Express',
+                    'label'   => 'Economy Shipping',
+                    'carrier' => 'Economy Shipping',
                     'fee'     => $standardFee,
                     'eta'     => '1 - 3 business days',
                 ],
@@ -187,7 +270,7 @@ class CourierApiService
             ];
         }
 
-        // International shipping: compute weight-adjusted carrier rate card on top of configured country base rate
+        // International shipping: fallback zone rate shown as Economy Shipping + configured courier API Express Air option
         $extraHalfKg = max(0, (int)ceil(($weightKg - 1.0) / 0.5));
         $standardIntl = $baseStoreFee + ($extraHalfKg * 1250);
         $expressMultiplier = match ($providerKey) {
@@ -202,8 +285,8 @@ class CourierApiService
         return [
             [
                 'code'    => 'standard',
-                'label'   => $providerLabel . ' Economy Export',
-                'carrier' => $providerLabel,
+                'label'   => 'Economy Shipping',
+                'carrier' => 'Economy Shipping',
                 'fee'     => $standardIntl,
                 'eta'     => '5 - 9 business days',
             ],
@@ -452,7 +535,7 @@ class CourierApiService
         $cfg = $this->getConfig();
         $providerKey = self::detectProviderKey($carrierName, $cfg['provider']);
         $providerLabel = $carrierName !== '' ? $carrierName : (self::PROVIDERS[$providerKey] ?? 'Carrier');
-        $portalUrl = self::carrierTrackingPortalUrl($providerKey, $trackingNumber);
+        $portalUrl = $cfg['enabled'] ? self::carrierTrackingPortalUrl($providerKey, $trackingNumber) : '';
 
         $apiEvents = [];
         $currentStatus = '';

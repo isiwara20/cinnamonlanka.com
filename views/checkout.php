@@ -80,6 +80,7 @@ $defaultCountry = ShippingRatesDAL::SRI_LANKA_CODE;
 $cartWeightKg = CourierApiService::estimateCartWeightKg($cartItems);
 $courierApiService = new CourierApiService();
 $initialCourierCalc = $courierApiService->calculateShippingRates($defaultCountry, $subtotal, $cartWeightKg);
+$courierApiEnabled = !empty($initialCourierCalc['api_enabled']);
 $initialQuotes = $initialCourierCalc['quotes'] ?? [];
 $deliveryFee = !empty($initialQuotes[0]['fee']) ? (int)$initialQuotes[0]['fee'] : $shippingDAL->calculateFee($defaultCountry, $subtotal);
 $total = $subtotal - $discount + $deliveryFee;
@@ -478,9 +479,9 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
                         <div class="section-header" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
                             <div style="display:flex; align-items:center; gap:12px;">
                                 <span class="section-number">2</span>
-                                <h3>Delivery &amp; Courier Rates</h3>
+                                <h3>Delivery &amp; Shipping</h3>
                             </div>
-                            <span id="courierRateSourceBadge" style="font-size:11px; font-weight:600; color:#96600A; background:#FAF6EE; border:1px solid #ead7b7; padding:4px 10px; border-radius:999px;">
+                            <span id="courierRateSourceBadge" style="<?php echo $courierApiEnabled ? '' : 'display:none;'; ?> font-size:11px; font-weight:600; color:#96600A; background:#FAF6EE; border:1px solid #ead7b7; padding:4px 10px; border-radius:999px;">
                                 <i class="fas fa-shipping-fast"></i> <?php echo htmlspecialchars($initialCourierCalc['provider_label'] ?? 'Courier API'); ?> &bull; <?php echo number_format($cartWeightKg, 2); ?> kg
                             </span>
                         </div>
@@ -511,14 +512,14 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
                         <?php $firstEnabled = true; ?>
 
                         <?php if ($codEnabled): ?>
-                        <label class="payment-option <?php echo $firstEnabled ? 'selected' : ''; ?>" onclick="selectPayment(this)">
+                        <label id="codPaymentOption" class="payment-option <?php echo $firstEnabled ? 'selected' : ''; ?>" onclick="selectPayment(this)">
                             <div class="payment-option-icon"><i class="fas fa-money-bill-wave"></i></div>
                             <div class="payment-option-info">
                                 <strong>Cash on Delivery</strong>
-                                <span>Pay in cash when you receive your order</span>
+                                <span id="codPaymentDesc">Pay in cash when you receive your order (Sri Lanka only)</span>
                             </div>
                             <div class="payment-option-radio"></div>
-                            <input type="radio" name="payment_method" value="cod" <?php echo $firstEnabled ? 'checked' : ''; ?> style="display:none;">
+                            <input type="radio" id="codPaymentRadio" name="payment_method" value="cod" <?php echo $firstEnabled ? 'checked' : ''; ?> style="display:none;">
                         </label>
                         <?php $firstEnabled = false; ?>
                         <?php else: ?>
@@ -533,7 +534,7 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
                         <?php endif; ?>
 
                         <?php if ($onlinePaymentEnabled): ?>
-                        <label class="payment-option <?php echo $firstEnabled ? 'selected' : ''; ?>" onclick="selectPayment(this)">
+                        <label id="cardPaymentOption" class="payment-option <?php echo $firstEnabled ? 'selected' : ''; ?>" onclick="selectPayment(this)">
                             <div class="payment-option-icon"><i class="fas fa-credit-card"></i></div>
                             <div class="payment-option-info">
                                 <strong>Card Payment</strong>
@@ -544,7 +545,7 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
                                 </div>
                             </div>
                             <div class="payment-option-radio"></div>
-                            <input type="radio" name="payment_method" value="card" <?php echo $firstEnabled ? 'checked' : ''; ?> style="display:none;">
+                            <input type="radio" id="cardPaymentRadio" name="payment_method" value="card" <?php echo $firstEnabled ? 'checked' : ''; ?> style="display:none;">
                         </label>
                         <?php $firstEnabled = false; ?>
                         <?php else: ?>
@@ -718,11 +719,16 @@ function updateCheckoutTotals(fee) {
 var courierQuoteTimer = null;
 var checkoutCartWeight = <?php echo json_encode((float)$cartWeightKg); ?>;
 
-function renderCourierQuotes(quotes, providerLabel, source) {
+function renderCourierQuotes(quotes, providerLabel, source, apiEnabled) {
     var container = document.getElementById('courierQuotesContainer');
     var badge = document.getElementById('courierRateSourceBadge');
     if (badge) {
-        badge.innerHTML = '<i class="fas fa-shipping-fast"></i> ' + (providerLabel || 'Courier') + ' &bull; ' + checkoutCartWeight.toFixed(2) + ' kg' + (source === 'live_api' ? ' (Live API)' : '');
+        if (apiEnabled === false) {
+            badge.style.display = 'none';
+        } else {
+            badge.style.display = '';
+            badge.innerHTML = '<i class="fas fa-shipping-fast"></i> ' + (providerLabel || 'Courier') + ' &bull; ' + checkoutCartWeight.toFixed(2) + ' kg' + (source === 'live_api' ? ' (Live API)' : '');
+        }
     }
     if (!container || !Array.isArray(quotes) || !quotes.length) return;
 
@@ -769,7 +775,7 @@ function fetchCourierShippingRates() {
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (data && data.success && Array.isArray(data.quotes)) {
-                    renderCourierQuotes(data.quotes, data.provider_label, data.source);
+                    renderCourierQuotes(data.quotes, data.provider_label, data.source, data.api_enabled !== false);
                 }
             })
             .catch(function() {});
@@ -832,9 +838,40 @@ function setSlLocationFields(province, town, district) {
     populateSlTowns(provinceSelect.value, town || '');
 }
 
+function syncCodAvailability(country) {
+    var isSl = (!country || country === 'LK');
+    var codLabel = document.getElementById('codPaymentOption');
+    var codRadio = document.getElementById('codPaymentRadio');
+    var codDesc = document.getElementById('codPaymentDesc');
+    var cardLabel = document.getElementById('cardPaymentOption');
+    var cardRadio = document.getElementById('cardPaymentRadio');
+    if (!codLabel || !codRadio) return;
+
+    if (isSl) {
+        codLabel.style.opacity = '';
+        codLabel.style.cursor = '';
+        codLabel.style.pointerEvents = '';
+        codRadio.disabled = false;
+        if (codDesc) codDesc.textContent = 'Pay in cash when you receive your order (Sri Lanka only)';
+    } else {
+        codLabel.style.opacity = '0.45';
+        codLabel.style.cursor = 'not-allowed';
+        codLabel.style.pointerEvents = 'none';
+        codLabel.classList.remove('selected');
+        if (codDesc) codDesc.innerHTML = '<span style="color:#ef4444;">Cash on Delivery is only available for Sri Lanka deliveries</span>';
+        var wasCodSelected = codRadio.checked;
+        codRadio.checked = false;
+        codRadio.disabled = true;
+        if (wasCodSelected && cardLabel && cardRadio) {
+            selectPayment(cardLabel);
+        }
+    }
+}
+
 function onShippingCountryChange() {
     var country = document.getElementById('shipping_country').value;
     var isSl = country === 'LK';
+    syncCodAvailability(country);
     document.getElementById('checkoutSlFields').style.display = isSl ? 'grid' : 'none';
     document.getElementById('checkoutIntlFields').style.display = isSl ? 'none' : 'grid';
 
@@ -1104,6 +1141,12 @@ function placeOrderWhatsApp(e) {
         btn.innerHTML = originalHTML;
     });
 }
+document.addEventListener('DOMContentLoaded', function() {
+    var sc = document.getElementById('shipping_country');
+    if (sc) {
+        syncCodAvailability(sc.value);
+    }
+});
 </script>
 
 <?php require_once __DIR__ . '/partials/footer.php'; ?>

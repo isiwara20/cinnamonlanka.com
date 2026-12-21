@@ -25,7 +25,7 @@ if ($productId) {
     }
 }
 
-$categories = $categoryDAL->getAll();
+$categories = $categoryDAL->getActive();
 $allSubcategories = $subcategoryDAL->getActive();
 $subcategoriesByCategory = [];
 foreach ($allSubcategories as $sub) {

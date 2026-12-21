@@ -5,6 +5,7 @@
  */
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../dal/OrderDAL.php';
+require_once __DIR__ . '/../services/CourierApiService.php';
 require_once __DIR__ . '/../helpers/images.php';
 
 if (!isset($_SESSION['is_admin']) || $_SESSION['is_admin'] !== true) {
@@ -25,6 +26,7 @@ if (!$order) {
 
 $items = $orderDAL->getOrderItems($orderId);
 $totalQty = (int)array_sum(array_column($items, 'quantity'));
+$hubAddress = (new CourierApiService())->getHubDispatchAddress();
 
 $shippingName = $order['shipping_name'] ?? $order['full_name'] ?? 'Customer';
 $shippingAddr = trim(($order['address_1'] ?? '') . (!empty($order['address_2']) ? ', ' . $order['address_2'] : ''));
@@ -112,9 +114,9 @@ function admin_packing_slip_barcode_svg(string $value): string
             <div>
                 <img src="<?php echo htmlspecialchars($logoUrl); ?>" alt="Cinnamon Lanka" class="brand-logo">
                 <div style="font-size:12px; color:#475569;">
-                    <strong><?php echo htmlspecialchars(SITE_NAME); ?> Central Hub</strong><br>
-                    <?php echo htmlspecialchars(function_exists('store_address') ? store_address() : STORE_LOCATION); ?><br>
-                    Tel: <?php echo htmlspecialchars(function_exists('store_phone_1') ? store_phone_1() : STORE_PHONE_1); ?>
+                    <strong><?php echo htmlspecialchars($hubAddress['name']); ?></strong><br>
+                    <?php echo htmlspecialchars($hubAddress['address']); ?><?php echo !empty($hubAddress['city']) ? ', ' . htmlspecialchars($hubAddress['city']) : ''; ?><br>
+                    Tel: <?php echo htmlspecialchars($hubAddress['phone']); ?>
                 </div>
             </div>
             <div style="text-align:right;">
@@ -130,9 +132,9 @@ function admin_packing_slip_barcode_svg(string $value): string
         <div class="address-grid">
             <div class="address-box">
                 <div class="address-label"><i class="fas fa-warehouse"></i> Inspected &amp; Dispatched By</div>
-                <div style="font-weight:700; color:#0f172a;"><?php echo htmlspecialchars(SITE_NAME); ?> Quality &amp; Export Desk</div>
+                <div style="font-weight:700; color:#0f172a;"><?php echo htmlspecialchars($hubAddress['name']); ?></div>
                 <div style="font-size:12.5px; color:#475569;">
-                    <?php echo htmlspecialchars(function_exists('store_address') ? store_address() : STORE_LOCATION); ?><br>
+                    <?php echo htmlspecialchars($hubAddress['address']); ?><?php echo !empty($hubAddress['city']) ? ', ' . htmlspecialchars($hubAddress['city']) : ''; ?><br>
                     Courier: <?php echo htmlspecialchars($order['courier_company'] ?: 'To be assigned'); ?><br>
                     <?php if (!empty($order['tracking_id'])): ?>Tracking: <strong><?php echo htmlspecialchars($order['tracking_id']); ?></strong><?php endif; ?>
                 </div>
