@@ -627,14 +627,27 @@ function lumak_email_new_order_template(
         $badge = '<div style="background:#ecfdf5;border:1px solid #bbf7d0;border-radius:10px;padding:12px 14px;margin:0 0 16px;font-size:13px;color:#166534;">Placed via WhatsApp checkout.</div>';
     }
 
+    $infoRows = [
+        ['Customer', $customerName],
+        ['Phone', $phone],
+        ['Email', $customerEmail ?: 'N/A'],
+        ['Total', 'LKR ' . number_format($total, 0), '#96600A'],
+    ];
+    if (!empty($options['address']) && is_array($options['address'])) {
+        $addr = function_exists('ezymart_extract_customer_address')
+            ? ezymart_extract_customer_address($options['address'])
+            : $options['address'];
+        $infoRows[] = ['Address Line 1', (string)($addr['address_1'] ?? '—')];
+        $infoRows[] = ['Address Line 2', (string)(($addr['address_2'] ?? '') !== '' ? $addr['address_2'] : '—')];
+        $infoRows[] = ['City', (string)($addr['city'] ?? '—')];
+        $infoRows[] = ['State / Province', (string)($addr['state'] ?? ($addr['district'] ?? '—'))];
+        $infoRows[] = ['Postal / ZIP Code', (string)(($addr['postal_code'] ?? '') !== '' ? $addr['postal_code'] : '—')];
+        $infoRows[] = ['Country', (string)($addr['country'] ?? 'Sri Lanka')];
+    }
+
     $content = '<h2 style="margin:0 0 12px;font-size:22px;color:#96600A;">Order #' . htmlspecialchars($orderNumber) . '</h2>'
         . $badge
-        . lumak_email_info_box([
-            ['Customer', $customerName],
-            ['Phone', $phone],
-            ['Email', $customerEmail ?: 'N/A'],
-            ['Total', 'LKR ' . number_format($total, 0), '#96600A'],
-        ])
+        . lumak_email_info_box($infoRows)
         . '<h3 style="margin:18px 0 10px;font-size:14px;color:#96600A;">Order Items</h3>'
         . lumak_email_data_table(['Product', 'Qty', 'Total'], $rows)
         . lumak_email_button((defined('BASE_URL') ? BASE_URL : '/') . 'admin/orders.php', 'View in Admin');

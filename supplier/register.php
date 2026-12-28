@@ -49,7 +49,6 @@ require_once __DIR__ . '/../views/partials/header.php';
 
 require_once __DIR__ . '/../helpers/sri_lanka_locations.php';
 require_once __DIR__ . '/../helpers/recaptcha.php';
-require_once __DIR__ . '/../helpers/sms.php';
 require_once __DIR__ . '/../dal/SettlementDAL.php';
 $slDistrictsByProvince = ezymart_sl_districts_by_province();
 $supplierRecaptchaCfg = ezymart_recaptcha_config();
@@ -67,7 +66,6 @@ try {
 }
 $appSubmitted = $_SESSION['application_submitted'] ?? null;
 unset($_SESSION['application_submitted']);
-$sessionVerifiedWhatsapp = preg_replace('/\D+/', '', (string)($_SESSION['supplier_verified_whatsapp'] ?? ''));
 ?>
 <style>
     :root {
@@ -862,11 +860,6 @@ $sessionVerifiedWhatsapp = preg_replace('/\D+/', '', (string)($_SESSION['supplie
                     <textarea name="business_description" class="form-textarea" rows="3" maxlength="1000" placeholder="Briefly describe your business, estate/factory background, specialties, and export capabilities..."><?php echo htmlspecialchars($oldData['business_description'] ?? ''); ?></textarea>
                 </div>
 
-                <?php
-                $prefillWhatsapp = trim((string)($oldData['whatsapp_number'] ?? ''));
-                $prefillWhatsappNorm = $prefillWhatsapp !== '' ? (ezymart_normalize_phone($prefillWhatsapp) ?? '') : '';
-                $isWhatsappPreVerified = ($sessionVerifiedWhatsapp !== '' && $prefillWhatsappNorm !== '' && $sessionVerifiedWhatsapp === $prefillWhatsappNorm);
-                ?>
                 <div class="grid-2">
                     <div class="form-group">
                         <label class="form-label">Contact Person Full Name <span class="req">*</span></label>
@@ -885,36 +878,9 @@ $sessionVerifiedWhatsapp = preg_replace('/\D+/', '', (string)($_SESSION['supplie
                         <span style="font-size:11px; color:#64748b; display:block; margin-top:4px;">Local numbers like 077 123 4567 accepted (+94 is not required).</span>
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="supplierWhatsapp">WhatsApp Number (Verification &amp; Alerts) <span class="req">*</span></label>
-                        <div class="email-verify-row">
-                            <input type="text" name="whatsapp_number" id="supplierWhatsapp" class="form-input<?php echo $isWhatsappPreVerified ? ' is-valid' : ''; ?>" placeholder="e.g. 077 123 4567" value="<?php echo htmlspecialchars($oldData['whatsapp_number'] ?? ''); ?>" <?php echo $isWhatsappPreVerified ? 'readonly' : ''; ?> required>
-                            <button type="button" class="btn-verify-email" id="btnSendWhatsappOtp" style="<?php echo $isWhatsappPreVerified ? 'display:none;' : ''; ?>">
-                                <i class="fab fa-whatsapp"></i> Verify WhatsApp
-                            </button>
-                            <button type="button" class="btn-verify-email" id="btnChangeVerifiedWhatsapp" style="background:#64748b; <?php echo $isWhatsappPreVerified ? '' : 'display:none;'; ?>">
-                                Change
-                            </button>
-                        </div>
-                        <span style="font-size:11px; color:#64748b; display:block; margin-top:4px;">+94 country code is optional. Enter OTP sent to your WhatsApp number.</span>
-                        <div id="whatsappVerifiedBadge" class="email-verified-pill" style="<?php echo $isWhatsappPreVerified ? '' : 'display:none;'; ?>">
-                            <i class="fab fa-whatsapp"></i> WhatsApp Verified
-                        </div>
-                        <div id="whatsappOtpBox" class="email-otp-box" style="display:none;">
-                            <div style="font-size:12px; color:#78572A; font-weight:600;">
-                                <i class="fas fa-key" style="color:var(--cl-gold); margin-right:4px;"></i> Enter the 6-digit code sent to your WhatsApp
-                            </div>
-                            <div class="email-otp-controls">
-                                <input type="text" id="whatsappOtpInput" class="form-input" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="one-time-code">
-                                <button type="button" class="btn-verify-email" id="btnVerifyWhatsappOtp" style="background:var(--cl-gold); padding:10px 14px;">
-                                    Confirm Code
-                                </button>
-                            </div>
-                            <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:11.5px;">
-                                <span id="whatsappOtpStatus" style="color:#64748b;">Code valid for 10 minutes</span>
-                                <button type="button" id="btnResendWhatsappOtp" style="background:none; border:none; color:var(--cl-gold); font-weight:600; cursor:pointer; padding:0; font-size:11.5px;">Resend Code</button>
-                            </div>
-                        </div>
-                        <div id="whatsappFieldMsg" class="field-inline-msg"></div>
+                        <label class="form-label" for="supplierWhatsapp">WhatsApp Number (For Order Alerts) <span class="req">*</span></label>
+                        <input type="text" name="whatsapp_number" id="supplierWhatsapp" class="form-input" placeholder="e.g. 077 123 4567" value="<?php echo htmlspecialchars($oldData['whatsapp_number'] ?? ''); ?>" required>
+                        <span style="font-size:11px; color:#64748b; display:block; margin-top:4px;">+94 country code is optional.</span>
                     </div>
                 </div>
 
@@ -1263,190 +1229,6 @@ $sessionVerifiedWhatsapp = preg_replace('/\D+/', '', (string)($_SESSION['supplie
             });
         }
 
-        // WhatsApp OTP verification flow
-        var waInput = document.getElementById('supplierWhatsapp');
-        var btnSendWaOtp = document.getElementById('btnSendWhatsappOtp');
-        var btnChangeWa = document.getElementById('btnChangeVerifiedWhatsapp');
-        var btnVerifyWaOtp = document.getElementById('btnVerifyWhatsappOtp');
-        var btnResendWaOtp = document.getElementById('btnResendWhatsappOtp');
-        var waOtpBox = document.getElementById('whatsappOtpBox');
-        var waOtpInput = document.getElementById('whatsappOtpInput');
-        var waVerifiedBadge = document.getElementById('whatsappVerifiedBadge');
-        var waMsg = document.getElementById('whatsappFieldMsg');
-        var waOtpStatus = document.getElementById('whatsappOtpStatus');
-        var isWhatsappVerified = <?php echo $isWhatsappPreVerified ? 'true' : 'false'; ?>;
-        var verifiedWhatsappVal = <?php echo $isWhatsappPreVerified ? json_encode($sessionVerifiedWhatsapp) : '""'; ?>;
-        var resendCooldown = 0;
-        var resendTimer = null;
-
-        function normalizeWhatsappDigits(raw) {
-            var digits = String(raw || '').replace(/\D+/g, '');
-            if (!digits) return '';
-            if (digits.indexOf('00') === 0) digits = digits.slice(2);
-            if (digits.indexOf('0') === 0) digits = '94' + digits.slice(1);
-            if (digits.indexOf('94') !== 0 && digits.length === 9) digits = '94' + digits;
-            return digits;
-        }
-
-        function setWhatsappFeedback(text, type) {
-            if (!waMsg) return;
-            waMsg.textContent = text || '';
-            waMsg.className = 'field-inline-msg' + (type ? ' ' + type : '');
-        }
-
-        function startResendCooldown(seconds) {
-            if (!btnResendWaOtp) return;
-            resendCooldown = seconds;
-            if (resendTimer) clearInterval(resendTimer);
-            btnResendWaOtp.disabled = true;
-            btnResendWaOtp.style.opacity = '0.5';
-            btnResendWaOtp.textContent = 'Resend in ' + resendCooldown + 's';
-            resendTimer = setInterval(function() {
-                resendCooldown -= 1;
-                if (resendCooldown <= 0) {
-                    clearInterval(resendTimer);
-                    resendTimer = null;
-                    btnResendWaOtp.disabled = false;
-                    btnResendWaOtp.style.opacity = '1';
-                    btnResendWaOtp.textContent = 'Resend Code';
-                } else {
-                    btnResendWaOtp.textContent = 'Resend in ' + resendCooldown + 's';
-                }
-            }, 1000);
-        }
-
-        function requestWhatsappOtp() {
-            var rawVal = waInput ? waInput.value.trim() : '';
-            var norm = normalizeWhatsappDigits(rawVal);
-            if (!norm || norm.length < 10 || norm.length > 15) {
-                setWhatsappFeedback('Please enter a valid WhatsApp mobile number first (e.g. 077 123 4567).', 'error');
-                if (waInput) waInput.focus();
-                return;
-            }
-            if (btnSendWaOtp) {
-                btnSendWaOtp.disabled = true;
-                btnSendWaOtp.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
-            }
-            setWhatsappFeedback('Sending WhatsApp verification code...', 'info');
-
-            var body = new URLSearchParams();
-            body.append('action', 'send_whatsapp_otp');
-            body.append('whatsapp_number', rawVal);
-
-            fetch(authEndpoint + '?action=send_whatsapp_otp', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: body.toString(),
-                credentials: 'same-origin'
-            })
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    setWhatsappFeedback(data.message, 'success');
-                    if (waOtpBox) waOtpBox.style.display = 'block';
-                    if (waOtpInput) { waOtpInput.value = ''; waOtpInput.focus(); }
-                    startResendCooldown(30);
-                } else {
-                    setWhatsappFeedback(data.message || 'Could not send WhatsApp verification code.', 'error');
-                }
-            })
-            .catch(function() {
-                setWhatsappFeedback('Network error while sending WhatsApp code. Please try again.', 'error');
-            })
-            .finally(function() {
-                if (btnSendWaOtp) {
-                    btnSendWaOtp.disabled = false;
-                    btnSendWaOtp.innerHTML = '<i class="fab fa-whatsapp"></i> Verify WhatsApp';
-                }
-            });
-        }
-
-        if (btnSendWaOtp) btnSendWaOtp.addEventListener('click', requestWhatsappOtp);
-        if (btnResendWaOtp) btnResendWaOtp.addEventListener('click', requestWhatsappOtp);
-
-        if (btnVerifyWaOtp) {
-            btnVerifyWaOtp.addEventListener('click', function() {
-                var rawVal = waInput ? waInput.value.trim() : '';
-                var codeVal = waOtpInput ? waOtpInput.value.replace(/\D+/g, '') : '';
-                if (codeVal.length !== 6) {
-                    setWhatsappFeedback('Please enter the 6-digit verification code from WhatsApp.', 'error');
-                    if (waOtpInput) waOtpInput.focus();
-                    return;
-                }
-                btnVerifyWaOtp.disabled = true;
-                btnVerifyWaOtp.textContent = 'Checking...';
-
-                var body = new URLSearchParams();
-                body.append('action', 'verify_whatsapp_otp');
-                body.append('whatsapp_number', rawVal);
-                body.append('code', codeVal);
-
-                fetch(authEndpoint + '?action=verify_whatsapp_otp', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: body.toString(),
-                    credentials: 'same-origin'
-                })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (data.success) {
-                        isWhatsappVerified = true;
-                        verifiedWhatsappVal = data.whatsapp_number || normalizeWhatsappDigits(rawVal);
-                        if (waOtpBox) waOtpBox.style.display = 'none';
-                        if (btnSendWaOtp) btnSendWaOtp.style.display = 'none';
-                        if (btnChangeWa) btnChangeWa.style.display = 'inline-flex';
-                        if (waVerifiedBadge) waVerifiedBadge.style.display = 'inline-flex';
-                        if (waInput) {
-                            waInput.readOnly = true;
-                            waInput.classList.add('is-valid');
-                            waInput.classList.remove('is-invalid');
-                        }
-                        setWhatsappFeedback('', '');
-                    } else {
-                        setWhatsappFeedback(data.message || 'Verification failed.', 'error');
-                        if (waOtpStatus) waOtpStatus.textContent = data.message || 'Invalid code';
-                    }
-                })
-                .catch(function() {
-                    setWhatsappFeedback('Network error verifying code. Please try again.', 'error');
-                })
-                .finally(function() {
-                    btnVerifyWaOtp.disabled = false;
-                    btnVerifyWaOtp.textContent = 'Confirm Code';
-                });
-            });
-        }
-
-        if (btnChangeWa) {
-            btnChangeWa.addEventListener('click', function() {
-                isWhatsappVerified = false;
-                verifiedWhatsappVal = '';
-                if (waInput) {
-                    waInput.readOnly = false;
-                    waInput.classList.remove('is-valid');
-                    waInput.focus();
-                }
-                if (waVerifiedBadge) waVerifiedBadge.style.display = 'none';
-                if (btnChangeWa) btnChangeWa.style.display = 'none';
-                if (btnSendWaOtp) btnSendWaOtp.style.display = 'inline-flex';
-                setWhatsappFeedback('Enter your new WhatsApp number and click Verify WhatsApp.', 'info');
-            });
-        }
-
-        if (waInput) {
-            waInput.addEventListener('input', function() {
-                var norm = normalizeWhatsappDigits(this.value);
-                if (isWhatsappVerified && norm !== verifiedWhatsappVal) {
-                    isWhatsappVerified = false;
-                    verifiedWhatsappVal = '';
-                    if (waVerifiedBadge) waVerifiedBadge.style.display = 'none';
-                    if (btnSendWaOtp) btnSendWaOtp.style.display = 'inline-flex';
-                    if (btnChangeWa) btnChangeWa.style.display = 'none';
-                    this.classList.remove('is-valid');
-                }
-            });
-        }
-
         // Instant duplicate check on NIC / Passport and BR Number
         var nicInput = document.getElementById('supplierNicInput');
         var brInput = document.getElementById('supplierBrInput');
@@ -1534,18 +1316,6 @@ $sessionVerifiedWhatsapp = preg_replace('/\D+/', '', (string)($_SESSION['supplie
             });
 
             form.addEventListener('submit', function(e) {
-                var currentWa = waInput ? normalizeWhatsappDigits(waInput.value) : '';
-                if (!isWhatsappVerified || !currentWa || currentWa !== verifiedWhatsappVal) {
-                    e.preventDefault();
-                    setWhatsappFeedback('Please verify your WhatsApp number using the 6-digit code before submitting.', 'error');
-                    if (waInput) {
-                        waInput.classList.add('is-invalid');
-                        waInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        waInput.focus();
-                    }
-                    return false;
-                }
-
                 if (hasDuplicateIdentity.nic) {
                     e.preventDefault();
                     alert('A supplier account with this NIC / Passport Number already exists in our system.');

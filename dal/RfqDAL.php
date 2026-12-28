@@ -365,4 +365,67 @@ class RfqDAL
         $stmt->execute([':sid' => $supplierId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+
+    /**
+     * Fetch Wholesale RFQs belonging to a logged-in customer (matched by user_id or account email).
+     */
+    public function getByUser(int $userId, string $email = ''): array
+    {
+        $email = trim($email);
+        $sql = "SELECT r.*,
+                       r.buyer_name as full_name,
+                       r.product_name as product_interest,
+                       r.target_quantity as estimated_quantity,
+                       p.name as catalog_product_name,
+                       s.business_name as supplier_name,
+                       s.supplier_code
+                FROM rfq_requests r
+                LEFT JOIN products p ON p.id = r.product_id
+                LEFT JOIN suppliers s ON s.id = r.supplier_id
+                WHERE ";
+        $params = [];
+        if ($email !== '') {
+            $sql .= "(r.user_id = :uid OR (r.email IS NOT NULL AND r.email != '' AND LOWER(TRIM(r.email)) = LOWER(TRIM(:email)))) ";
+            $params[':uid'] = $userId;
+            $params[':email'] = $email;
+        } else {
+            $sql .= "r.user_id = :uid ";
+            $params[':uid'] = $userId;
+        }
+        $sql .= "ORDER BY r.id DESC";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Fetch a single RFQ only if owned by the specified customer account.
+     */
+    public function getByIdForUser(int $rfqId, int $userId, string $email = ''): ?array
+    {
+        $email = trim($email);
+        $sql = "SELECT r.*,
+                       r.buyer_name as full_name,
+                       r.product_name as product_interest,
+                       r.target_quantity as estimated_quantity,
+                       p.name as catalog_product_name,
+                       s.business_name as supplier_name,
+                       s.supplier_code
+                FROM rfq_requests r
+                LEFT JOIN products p ON p.id = r.product_id
+                LEFT JOIN suppliers s ON s.id = r.supplier_id
+                WHERE r.id = :id AND ";
+        $params = [':id' => $rfqId, ':uid' => $userId];
+        if ($email !== '') {
+            $sql .= "(r.user_id = :uid OR (r.email IS NOT NULL AND r.email != '' AND LOWER(TRIM(r.email)) = LOWER(TRIM(:email)))) ";
+            $params[':email'] = $email;
+        } else {
+            $sql .= "r.user_id = :uid ";
+        }
+        $sql .= "LIMIT 1";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
 }

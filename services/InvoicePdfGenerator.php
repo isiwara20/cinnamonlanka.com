@@ -206,7 +206,34 @@ class InvoicePdfGenerator extends FPDF
     private function drawAddresses(array $order): void
     {
         $y = $this->GetY();
-        $boxH = 36;
+        $addr = function_exists('ezymart_extract_customer_address')
+            ? ezymart_extract_customer_address($order)
+            : [
+                'full_name' => $order['full_name'] ?? '',
+                'address_1' => $order['address_1'] ?? ($order['address'] ?? ''),
+                'address_2' => $order['address_2'] ?? '',
+                'city' => $order['city'] ?? '',
+                'state' => $order['district'] ?? ($order['state'] ?? ''),
+                'postal_code' => $order['postal_code'] ?? '',
+                'country' => $order['shipping_country'] ?? 'Sri Lanka',
+                'phone' => $order['phone'] ?? '',
+                'email' => $order['email'] ?? '',
+            ];
+
+        $lines = [
+            'Address Line 1: ' . ($addr['address_1'] !== '' ? $addr['address_1'] : '-'),
+            'Address Line 2: ' . ($addr['address_2'] !== '' ? $addr['address_2'] : '-'),
+            'City: ' . ($addr['city'] !== '' ? $addr['city'] : '-'),
+            'State / Province: ' . ($addr['state'] !== '' ? $addr['state'] : '-'),
+            'Postal / ZIP Code: ' . ($addr['postal_code'] !== '' ? $addr['postal_code'] : '-'),
+            'Country: ' . ($addr['country'] !== '' ? $addr['country'] : 'Sri Lanka'),
+            'Phone: ' . ($addr['phone'] !== '' ? $addr['phone'] : '-'),
+        ];
+        if ($addr['email'] !== '') {
+            $lines[] = 'Email: ' . $addr['email'];
+        }
+
+        $boxH = 14 + (count($lines) * 4.0) + 3;
         $this->setBorderColor();
         $this->setLightPurpleFill();
         $this->Rect(15, $y, 88, $boxH, 'DF');
@@ -219,24 +246,12 @@ class InvoicePdfGenerator extends FPDF
         $this->Cell(0, 4, $this->encode('BILL TO'), 0, 1);
 
         $this->SetX(18);
-        $this->SetFont('Arial', 'B', 10);
+        $this->SetFont('Arial', 'B', 9.5);
         $this->SetTextColor(34, 34, 34);
-        $this->Cell(82, 5, $this->encode($order['full_name'] ?? ''), 0, 1);
+        $this->Cell(82, 4.8, $this->encode($addr['full_name'] !== '' ? $addr['full_name'] : '-'), 0, 1);
 
-        $this->SetX(18);
-        $this->SetFont('Arial', '', 8);
-        $this->SetTextColor(85, 85, 85);
-        $address1 = $order['address_1'] ?? $order['address'] ?? '';
-        $address2 = $order['address_2'] ?? '';
-        $addrStr = trim($address1 . (!empty($address2) ? ', ' . $address2 : ''));
-        $cityDistrict = trim(($order['city'] ?? '') . (!empty($order['district']) ? ', ' . $order['district'] : (!empty($order['state']) ? ', ' . $order['state'] : '')));
-        $lines = array_filter([
-            $order['email'] ?? '',
-            $order['phone'] ?? '',
-            $addrStr,
-            $cityDistrict,
-            $order['postal_code'] ?? '',
-        ]);
+        $this->SetFont('Arial', '', 7.8);
+        $this->SetTextColor(75, 75, 75);
         foreach ($lines as $line) {
             $this->SetX(18);
             $this->Cell(82, 3.8, $this->encode($line), 0, 1);

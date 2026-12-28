@@ -359,8 +359,11 @@ $slLocationsJson = json_encode(ezymart_sl_locations_for_js(), JSON_UNESCAPED_UNI
                                             <strong><?php echo htmlspecialchars($addr['label']); ?></strong>
                                             <?php if ($addr['is_default']): ?><span class="checkout-addr-default">Default</span><?php endif; ?>
                                         </div>
+                                        <?php if (!empty($addr['full_name'])): ?>
+                                        <p class="checkout-addr-text"><strong><?php echo htmlspecialchars($addr['full_name']); ?></strong></p>
+                                        <?php endif; ?>
                                         <p class="checkout-addr-text"><?php echo htmlspecialchars($addr['address']); ?></p>
-                                        <p class="checkout-addr-text"><?php echo htmlspecialchars(implode(', ', array_filter([$addr['city'], $addr['district'], $addr['postal_code']]))); ?></p>
+                                        <p class="checkout-addr-text"><?php echo htmlspecialchars(implode(', ', array_filter([$addr['city'], $addr['district'], $addr['postal_code'], 'Sri Lanka']))); ?></p>
                                         <?php if (!empty($addr['phone'])): ?>
                                         <p class="checkout-addr-phone"><i class="fas fa-phone-alt"></i> <?php echo htmlspecialchars($addr['phone']); ?></p>
                                         <?php endif; ?>

@@ -6,14 +6,12 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../dal/OrderDAL.php';
 require_once __DIR__ . '/../helpers/images.php';
+require_once __DIR__ . '/../helpers/address.php';
 
 if (empty($_SESSION['supplier_id'])) {
     http_response_code(403);
     exit('Unauthorized access.');
 }
-
-http_response_code(403);
-exit('Shipping labels containing customer details are printed exclusively from the Cinnamon Lanka Admin Portal after hub inspection. Please courier items directly to Cinnamon Lanka Central Hub.');
 
 $supplierId = (int)$_SESSION['supplier_id'];
 $orderId = (int)($_GET['id'] ?? 0);
@@ -27,6 +25,12 @@ $order = $orderDAL->getById($orderId);
 
 if (!$order) {
     exit('Order not found.');
+}
+
+$ordCountry = strtoupper(trim((string)($order['shipping_country'] ?? 'LK')));
+if ($ordCountry !== '' && $ordCountry !== 'LK' && strcasecmp($ordCountry, 'Sri Lanka') !== 0) {
+    http_response_code(403);
+    exit('Shipping labels for international orders are printed exclusively from the Cinnamon Lanka Admin Portal.');
 }
 
 $items = $orderDAL->getOrderItems($orderId);
@@ -65,24 +69,13 @@ $serviceBanner = in_array($deliveryMethod, ['express', 'priority', 'priority_mai
     ? 'PRIORITY EXPRESS'
     : 'STANDARD COURIER';
 
-$countryCode = strtoupper(trim((string)($order['shipping_country'] ?? 'LK')));
-$countryNames = [
-    'LK' => 'Sri Lanka',
-    'US' => 'United States',
-    'GB' => 'United Kingdom',
-    'AU' => 'Australia',
-    'IN' => 'India',
-    'AE' => 'United Arab Emirates',
-];
-$countryLabel = $countryNames[$countryCode] ?? $countryCode;
-
-$stateLabel = trim((string)($order['district'] ?? ''));
-$cityLabel = trim((string)($order['shipping_city'] ?? $order['city'] ?? ''));
-$zipLabel = trim((string)($order['shipping_postal_code'] ?? $order['postal_code'] ?? ''));
-$addressLine = trim((string)($order['shipping_address'] ?? $order['address_1'] ?? ''));
-if (!empty($order['address_2'])) {
-    $addressLine .= ($addressLine !== '' ? ', ' : '') . trim((string)$order['address_2']);
-}
+$addr = ezymart_extract_customer_address($order);
+$countryLabel = $addr['country'] !== '' ? $addr['country'] : 'Sri Lanka';
+$stateLabel = $addr['state'];
+$cityLabel = $addr['city'];
+$zipLabel = $addr['postal_code'];
+$addrLine1 = $addr['address_1'];
+$addrLine2 = $addr['address_2'];
 
 $deliveryNotes = trim((string)($order['notes'] ?? ''));
 $orderValue = 'LKR ' . number_format((float)($order['total'] ?? 0), 2);
@@ -218,7 +211,7 @@ function supplier_shipping_barcode_svg(string $value): string
         }
         .field-row {
             display: grid;
-            grid-template-columns: 58px 8px 1fr;
+            grid-template-columns: 68px 8px 1fr;
             margin-bottom: 2px;
             align-items: start;
         }
@@ -333,13 +326,14 @@ function supplier_shipping_barcode_svg(string $value): string
         <div class="label-row label-details">
             <div class="label-col">
                 <h4>SHIP TO :</h4>
-                <div class="field-row"><span class="lbl">Name</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($order['full_name']); ?></span></div>
-                <div class="field-row"><span class="lbl">Address</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($addressLine); ?></span></div>
-                <div class="field-row"><span class="lbl">City</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($cityLabel); ?></span></div>
-                <div class="field-row"><span class="lbl">State</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($stateLabel); ?></span></div>
-                <div class="field-row"><span class="lbl">Zip Code</span><span class="sep">:</span><span class="val"><?php echo $zipLabel !== '' ? htmlspecialchars($zipLabel) : '—'; ?></span></div>
+                <div class="field-row"><span class="lbl">Full Name</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($addr['full_name'] !== '' ? $addr['full_name'] : '—'); ?></span></div>
+                <div class="field-row"><span class="lbl">Address 1</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($addrLine1 !== '' ? $addrLine1 : '—'); ?></span></div>
+                <div class="field-row"><span class="lbl">Address 2</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($addrLine2 !== '' ? $addrLine2 : '—'); ?></span></div>
+                <div class="field-row"><span class="lbl">City</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($cityLabel !== '' ? $cityLabel : '—'); ?></span></div>
+                <div class="field-row"><span class="lbl">Province</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($stateLabel !== '' ? $stateLabel : '—'); ?></span></div>
+                <div class="field-row"><span class="lbl">Postal/ZIP</span><span class="sep">:</span><span class="val"><?php echo $zipLabel !== '' ? htmlspecialchars($zipLabel) : '—'; ?></span></div>
                 <div class="field-row"><span class="lbl">Country</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($countryLabel); ?></span></div>
-                <div class="field-row"><span class="lbl">Phone</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($order['phone']); ?></span></div>
+                <div class="field-row"><span class="lbl">Phone</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($addr['phone'] !== '' ? $addr['phone'] : '—'); ?></span></div>
             </div>
             <div class="label-col">
                 <h4>Package Details:</h4>

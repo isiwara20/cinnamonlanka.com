@@ -38,24 +38,13 @@ $serviceBanner = in_array($deliveryMethod, ['express', 'priority', 'priority_mai
     ? 'PRIORITY MAIL'
     : 'STANDARD MAIL';
 
-$countryCode = strtoupper(trim((string)($order['shipping_country'] ?? 'LK')));
-$countryNames = [
-    'LK' => 'Sri Lanka',
-    'US' => 'US',
-    'GB' => 'UK',
-    'AU' => 'Australia',
-    'IN' => 'India',
-    'AE' => 'UAE',
-];
-$countryLabel = $countryNames[$countryCode] ?? $countryCode;
-
-$stateLabel = trim((string)($order['district'] ?? ''));
-$cityLabel = trim((string)($order['city'] ?? ''));
-$zipLabel = trim((string)($order['postal_code'] ?? ''));
-$addressLine = trim((string)($order['address_1'] ?? ''));
-if (!empty($order['address_2'])) {
-    $addressLine .= ($addressLine !== '' ? ', ' : '') . trim((string)$order['address_2']);
-}
+$custAddr = ezymart_extract_customer_address($order);
+$countryLabel = $custAddr['country'];
+$stateLabel = $custAddr['state'];
+$cityLabel = $custAddr['city'];
+$zipLabel = $custAddr['postal_code'];
+$addressLine1 = $custAddr['address_1'];
+$addressLine2 = $custAddr['address_2'];
 
 $deliveryNotes = trim((string)($order['notes'] ?? ''));
 $orderValue = 'LKR ' . number_format((float)($order['total'] ?? 0), 0);
@@ -370,13 +359,14 @@ function ezymart_shipping_barcode_svg(string $value): string
         <div class="label-row label-details">
             <div class="label-col">
                 <h4>TO :</h4>
-                <div class="field-row"><span class="lbl">Name</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($order['full_name']); ?></span></div>
-                <div class="field-row"><span class="lbl">Address</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($addressLine); ?></span></div>
-                <div class="field-row"><span class="lbl">City</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($cityLabel); ?></span></div>
-                <div class="field-row"><span class="lbl">State</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($stateLabel); ?></span></div>
+                <div class="field-row"><span class="lbl">Name</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($custAddr['full_name'] ?: '—'); ?></span></div>
+                <div class="field-row"><span class="lbl">Address 1</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($addressLine1 ?: '—'); ?></span></div>
+                <div class="field-row"><span class="lbl">Address 2</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($addressLine2 ?: '—'); ?></span></div>
+                <div class="field-row"><span class="lbl">City</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($cityLabel ?: '—'); ?></span></div>
+                <div class="field-row"><span class="lbl">State</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($stateLabel ?: '—'); ?></span></div>
                 <div class="field-row"><span class="lbl">Zip Code</span><span class="sep">:</span><span class="val"><?php echo $zipLabel !== '' ? htmlspecialchars($zipLabel) : '—'; ?></span></div>
-                <div class="field-row"><span class="lbl">Country</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($countryLabel); ?></span></div>
-                <div class="field-row"><span class="lbl">Phone</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($order['phone']); ?></span></div>
+                <div class="field-row"><span class="lbl">Country</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($countryLabel ?: 'Sri Lanka'); ?></span></div>
+                <div class="field-row"><span class="lbl">Phone</span><span class="sep">:</span><span class="val"><?php echo htmlspecialchars($custAddr['phone'] ?: '—'); ?></span></div>
             </div>
             <div class="label-col">
                 <h4>Package Details:</h4>

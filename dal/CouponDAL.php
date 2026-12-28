@@ -100,18 +100,19 @@ class CouponDAL {
             return ['valid' => false, 'message' => 'Minimum order of LKR ' . number_format($coupon['min_order'], 0) . ' required.'];
         }
 
-        // Calculate discount
+        // Calculate discount (capped at order total so total never goes below 0)
         if ($coupon['discount_type'] === 'percentage') {
             $discount = ($orderTotal * $coupon['discount_value']) / 100;
         } else {
             $discount = $coupon['discount_value'];
         }
+        $discount = min((float)$orderTotal, max(0.0, (float)$discount));
 
         return [
             'valid' => true,
             'coupon' => $coupon,
             'discount' => round($discount, 2),
-            'message' => 'Coupon applied! You save LKR ' . number_format($discount, 0)
+            'message' => 'Coupon applied! You save LKR ' . number_format(round($discount, 2), 0)
         ];
     }
 }

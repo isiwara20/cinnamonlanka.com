@@ -3,15 +3,17 @@ DirectoryIndex index.php index.html
 Options -Indexes
 
 # Block direct HTTP access to database dumps, logs, and config/meta files
-<FilesMatch "\.(sql|log|bak|ini|sh|env)$">
-    <IfModule mod_authz_core.c>
+<IfModule mod_authz_core.c>
+    <FilesMatch "\.(sql|log|bak|ini|sh|env)$">
         Require all denied
-    </IfModule>
-    <IfModule !mod_authz_core.c>
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "\.(sql|log|bak|ini|sh|env)$">
         Order allow,deny
         Deny from all
-    </IfModule>
-</FilesMatch>
+    </FilesMatch>
+</IfModule>
 
 # Enable Gzip Compression
 <IfModule mod_deflate.c>
@@ -74,4 +76,5 @@ FileETag None
 # Rewrite rules
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteRule ^$ index.php [L]
 </IfModule>

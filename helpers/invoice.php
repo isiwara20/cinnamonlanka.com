@@ -370,12 +370,22 @@ function lumak_invoice_render_html(array $order, array $items, ?array $settings 
     $showLogo = ($settings['show_logo'] ?? '1') === '1';
     $showTagline = ($settings['show_company_tagline'] ?? '1') === '1';
 
-    $addressLines = array_filter([
-        $order['address_1'] ?? $order['address'] ?? '',
-        $order['address_2'] ?? '',
-        trim(($order['city'] ?? '') . (!empty($order['district']) ? ', ' . $order['district'] : (!empty($order['state']) ? ', ' . $order['state'] : ''))),
-        $order['postal_code'] ?? '',
-    ]);
+    $custAddr = function_exists('ezymart_extract_customer_address')
+        ? ezymart_extract_customer_address($order)
+        : [
+            'full_name' => $order['full_name'] ?? '',
+            'address_1' => $order['address_1'] ?? ($order['address'] ?? ''),
+            'address_2' => $order['address_2'] ?? '',
+            'city' => $order['city'] ?? '',
+            'state' => $order['district'] ?? ($order['state'] ?? ''),
+            'postal_code' => $order['postal_code'] ?? '',
+            'country' => $order['shipping_country'] ?? 'Sri Lanka',
+            'phone' => $order['phone'] ?? '',
+            'email' => $order['email'] ?? '',
+        ];
+    $billToHtml = function_exists('ezymart_render_customer_address_html')
+        ? ezymart_render_customer_address_html($order, ['include_email' => true, 'font_size' => '12.5px', 'line_height' => '1.6'])
+        : htmlspecialchars($custAddr['full_name']);
 
     $itemRows = '';
     $i = 1;
@@ -504,9 +514,7 @@ function lumak_invoice_render_html(array $order, array $items, ?array $settings 
         . '<div><strong>Order:</strong> #' . $orderNo . '</div>'
         . '<div><strong>Date:</strong> ' . date('d M Y', strtotime($order['created_at'] ?? 'now')) . '</div>'
         . '<div><strong>Status:</strong> ' . ucfirst($order['order_status'] ?? 'pending') . '</div></div></div>'
-        . '<div class="cards"><div class="card"><h4>Bill To</h4><p><strong>' . htmlspecialchars($order['full_name'] ?? '') . '</strong><br>'
-        . htmlspecialchars($order['email'] ?? '') . '<br>' . htmlspecialchars($order['phone'] ?? '') . '<br>'
-        . htmlspecialchars(implode(', ', $addressLines)) . '</p></div>'
+        . '<div class="cards"><div class="card"><h4>Bill To</h4>' . $billToHtml . '</div>'
         . '<div class="card"><h4>Invoice Details</h4><p>'
         . '<strong>Payment:</strong> ' . lumak_invoice_payment_label($order['payment_method'] ?? 'cod') . '<br>'
         . '<strong>Payment Status:</strong> ' . $paymentStatusHtml . '<br>'
@@ -563,7 +571,12 @@ function lumak_invoice_generate_pdf_fallback(array $order, array $items, ?array 
     $pdf->Cell(0, 7, 'Invoice: ' . lumak_invoice_number($order, $settings), 0, 1);
     $pdf->Cell(0, 7, 'Order: #' . ($order['order_number'] ?? ''), 0, 1);
     $pdf->Cell(0, 7, 'Date: ' . date('d M Y', strtotime($order['created_at'] ?? 'now')), 0, 1);
-    $pdf->Cell(0, 7, 'Customer: ' . ($order['full_name'] ?? ''), 0, 1);
+    $billLines = function_exists('ezymart_format_customer_address_lines')
+        ? ezymart_format_customer_address_lines($order, true)
+        : [($order['full_name'] ?? '')];
+    foreach ($billLines as $bl) {
+        $pdf->Cell(0, 6, $bl, 0, 1);
+    }
     if (lumak_invoice_is_paid($order)) {
         $pdf->SetTextColor(22, 163, 74);
         $pdf->Cell(0, 7, 'Payment Status: PAID', 0, 1);

@@ -7,8 +7,11 @@ require_once __DIR__ . '/../dal/CouponDAL.php';
 
 $cartItems = [];
 $cartCount = 0;
-$subtotal = 0;
-$discount = 0;
+$subtotal = 0.0;            // Original amount before any discounts
+$merchandiseSubtotal = 0.0; // Payable item total after product/deal discounts
+$productDiscount = 0.0;
+$couponDiscount = 0.0;
+$discount = 0.0;
 $couponMessage = '';
 $couponError = '';
 $appliedCode = $_SESSION['applied_coupon'] ?? '';
@@ -19,8 +22,17 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true && (!isset(
         $cartItems = $cartDAL->getByUser($_SESSION['user_id']);
         $cartCount = count($cartItems);
         foreach ($cartItems as $item) {
-            $subtotal += $item['price'] * $item['quantity'];
+            $qty = (int)($item['quantity'] ?? 1);
+            $unitPrice = (float)($item['price'] ?? 0);
+            $origUnit = (!empty($item['original_price']) && (float)$item['original_price'] > $unitPrice)
+                ? (float)$item['original_price']
+                : $unitPrice;
+            $subtotal += $origUnit * $qty;
+            $merchandiseSubtotal += $unitPrice * $qty;
         }
+        $subtotal = round($subtotal, 2);
+        $merchandiseSubtotal = round($merchandiseSubtotal, 2);
+        $productDiscount = max(0.0, round($subtotal - $merchandiseSubtotal, 2));
     } catch (Exception $e) {
         $cartItems = [];
     }
@@ -33,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['coupon_action'])) {
         if (!empty($code)) {
             try {
                 $couponDAL = new CouponDAL();
-                $result = $couponDAL->validateCoupon($code, $subtotal);
+                $result = $couponDAL->validateCoupon($code, $merchandiseSubtotal);
                 if ($result['valid']) {
                     $_SESSION['applied_coupon'] = strtoupper($code);
                     $appliedCode = strtoupper($code);
@@ -51,27 +63,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['coupon_action'])) {
     }
 }
 
-// Calculate discount if coupon is applied
-if (!empty($appliedCode) && $subtotal > 0) {
+// Calculate coupon discount against payable merchandise subtotal + combine with product discounts
+if (!empty($appliedCode) && $merchandiseSubtotal > 0) {
     try {
         $couponDAL = new CouponDAL();
-        $result = $couponDAL->validateCoupon($appliedCode, $subtotal);
+        $result = $couponDAL->validateCoupon($appliedCode, $merchandiseSubtotal);
         if ($result['valid']) {
-            $discount = $result['discount'];
+            $couponDiscount = min($merchandiseSubtotal, max(0.0, (float)$result['discount']));
         } else {
             unset($_SESSION['applied_coupon']);
             $appliedCode = '';
         }
     } catch (Exception $e) {}
 }
+$discount = round($productDiscount + $couponDiscount, 2);
 
-// Delivery fee from admin settings
+// Delivery fee from admin settings (threshold evaluated against merchandise subtotal after item discounts)
 require_once __DIR__ . '/../dal/SiteSettingsDAL.php';
 $settingsDAL = new SiteSettingsDAL();
 $deliveryFeeAmount = (int)$settingsDAL->get('delivery_fee', '250');
 $freeDeliveryThreshold = (int)$settingsDAL->get('free_delivery_threshold', '2500');
-$deliveryFee = ($freeDeliveryThreshold > 0 && $subtotal >= $freeDeliveryThreshold) ? 0 : $deliveryFeeAmount;
-$total = $subtotal - $discount + $deliveryFee;
+$deliveryFee = ($freeDeliveryThreshold > 0 && $merchandiseSubtotal >= $freeDeliveryThreshold) ? 0 : $deliveryFeeAmount;
+$total = max(0.0, round($subtotal - $discount + $deliveryFee, 2));
 
 // Get random products for "You May Also Like"
 try {
@@ -399,12 +412,10 @@ try {
                     <span>Subtotal (<?php echo $cartCount; ?> Items)</span>
                     <strong class="cart-subtotal-value"><?php echo format_price($subtotal); ?></strong>
                 </div>
-                <?php if ($discount > 0): ?>
-                <div class="summary-row discount">
+                <div class="summary-row discount cart-discount-row" style="<?php echo $discount > 0 ? '' : 'display:none;'; ?>">
                     <span>Discount</span>
-                    <strong>- <?php echo format_price($discount); ?></strong>
+                    <strong class="cart-discount-value">- <?php echo format_price($discount); ?></strong>
                 </div>
-                <?php endif; ?>
                 <?php if ($deliveryFee === 0): ?>
                 <div class="summary-row discount">
                     <span>Delivery Fee</span>
@@ -563,6 +574,14 @@ function updateCartQty(productId, variationId, newQty) {
             // Update summary with server-calculated values
             document.querySelectorAll('.cart-subtotal-value').forEach(function(el) {
                 el.textContent = typeof formatStorePrice === 'function' ? formatStorePrice(data.subtotal) : ('LKR ' + Number(data.subtotal).toLocaleString());
+            });
+            document.querySelectorAll('.cart-discount-row').forEach(function(row) {
+                var disc = Number(data.discount || 0);
+                row.style.display = disc > 0 ? '' : 'none';
+            });
+            document.querySelectorAll('.cart-discount-value').forEach(function(el) {
+                var disc = Number(data.discount || 0);
+                el.textContent = '- ' + (typeof formatStorePrice === 'function' ? formatStorePrice(disc) : ('LKR ' + disc.toLocaleString()));
             });
             document.querySelectorAll('.cart-delivery-value').forEach(function(el) {
                 el.textContent = data.delivery_fee === 0 ? 'FREE' : (typeof formatStorePrice === 'function' ? formatStorePrice(data.delivery_fee) : ('LKR ' + Number(data.delivery_fee).toLocaleString()));

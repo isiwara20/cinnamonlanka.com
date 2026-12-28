@@ -10,23 +10,31 @@ require_once __DIR__ . '/../dal/ReviewDAL.php';
 require_once __DIR__ . '/../dal/ProductVariationDAL.php';
 require_once __DIR__ . '/../helpers/sms.php';
 
-// Get product by slug
-$slug = $_GET['slug'] ?? '';
-if (empty($slug)) {
+// Get product by slug (or ID when previewing from Supplier/Admin portal)
+$slug = trim((string)($_GET['slug'] ?? ''));
+$productIdParam = (int)($_GET['id'] ?? 0);
+if ($slug === '' && $productIdParam <= 0) {
     header('Location: ' . BASE_URL);
     exit;
 }
 
+$isSupplierPreview = false;
 try {
     $productDAL = new ProductDAL();
     $categoryDAL = new CategoryDAL();
     
-    $product = $productDAL->getBySlug($slug);
-    
-    if (!$product || $product['status'] !== 'active') {
+    $product = $slug !== '' ? $productDAL->getBySlug($slug) : $productDAL->getById($productIdParam);
+    $isOwnerSupplier = $product
+        && !empty($_SESSION['supplier_id'])
+        && (int)$_SESSION['supplier_id'] === (int)($product['supplier_id'] ?? 0);
+    $isAdminViewer = !empty($_SESSION['is_admin']) && $_SESSION['is_admin'] === true;
+
+    if (!$product || (($product['status'] ?? '') !== 'active' && !$isOwnerSupplier && !$isAdminViewer)) {
         header('Location: ' . BASE_URL);
         exit;
     }
+    $isSupplierPreview = ($isOwnerSupplier || $isAdminViewer)
+        && (($product['status'] ?? '') !== 'active' || strtolower((string)($product['approval_status'] ?? 'approved')) !== 'approved' || !empty($_GET['preview']));
     
     // Get related products
     $relatedProducts = $productDAL->getRelated($product['category_id'], $product['id'], 8);
@@ -969,6 +977,15 @@ $productShareMessage = $product['name'] . ' — ' . $productSharePrice . ' ' . $
         <span><?php echo htmlspecialchars($product['name']); ?></span>
     </div>
 </div>
+
+<?php if (!empty($isSupplierPreview)): ?>
+<div class="container" style="margin-top:14px;">
+    <div style="background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:10px; padding:10px 16px; font-size:13px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span><i class="fas fa-eye" style="margin-right:6px;"></i> <strong>Supplier Product Preview</strong> &mdash; Showing how your listing appears on the Cinnamon Lanka storefront (Status: <?php echo htmlspecialchars(ucfirst((string)($product['status'] ?? 'active'))); ?> / <?php echo htmlspecialchars(ucwords(str_replace('_', ' ', (string)($product['approval_status'] ?? 'approved')))); ?>).</span>
+        <a href="<?php echo BASE_URL; ?>supplier/products.php" style="color:#96600A; font-weight:600; text-decoration:underline;">Back to My Products</a>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- Product Section -->
 <section class="product-section">

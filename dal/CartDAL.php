@@ -50,7 +50,7 @@ class CartDAL {
                 ELSE p.stock
             END as stock,
             CASE
-                WHEN md.id IS NOT NULL AND (c.variation_id = 0 OR pv.price IS NULL) THEN p.price
+                WHEN md.id IS NOT NULL AND (c.variation_id = 0 OR pv.price IS NULL) THEN GREATEST(COALESCE(p.original_price, 0), p.price)
                 ELSE p.original_price
             END as original_price,
             pv.options_label AS variation_label,

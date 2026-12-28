@@ -136,108 +136,6 @@ class SupplierAuthController
     }
 
     /**
-     * AJAX: Send 6-digit WhatsApp verification OTP for supplier registration
-     */
-    public function sendWhatsappOtp(): void
-    {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-            $this->jsonResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
-        }
-
-        $rawWhatsapp = trim((string)($_POST['whatsapp_number'] ?? ''));
-        $normalized = ezymart_normalize_phone($rawWhatsapp);
-        if (!$normalized) {
-            $this->jsonResponse(['success' => false, 'message' => 'Please enter a valid WhatsApp mobile number first (e.g. 077 123 4567 or international number).'], 400);
-        }
-
-        $now = time();
-        $otpState = $_SESSION['supplier_whatsapp_otp'] ?? null;
-        if (is_array($otpState) && ($otpState['phone'] ?? '') === $normalized) {
-            $lastSent = (int)($otpState['last_sent'] ?? 0);
-            if ($now - $lastSent < 30) {
-                $wait = 30 - ($now - $lastSent);
-                $this->jsonResponse(['success' => false, 'message' => "Please wait {$wait} seconds before requesting another code."], 429);
-            }
-        }
-
-        $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $sent = ezymart_supplier_send_whatsapp_otp($normalized, $otp);
-        if (!$sent) {
-            $this->jsonResponse(['success' => false, 'message' => 'Could not send WhatsApp verification code right now. Please check your WhatsApp number or messaging gateway configuration in Site Settings.'], 500);
-        }
-
-        $_SESSION['supplier_whatsapp_otp'] = [
-            'phone' => $normalized,
-            'hash' => password_hash($otp, PASSWORD_DEFAULT),
-            'expires_at' => $now + 600,
-            'last_sent' => $now,
-            'attempts' => 0,
-        ];
-        unset($_SESSION['supplier_verified_whatsapp'], $_SESSION['supplier_whatsapp_verified_at']);
-
-        $this->jsonResponse([
-            'success' => true,
-            'message' => 'A 6-digit verification code has been sent to WhatsApp number +' . $normalized . '.',
-        ]);
-    }
-
-    /**
-     * AJAX: Verify 6-digit WhatsApp verification OTP for supplier registration
-     */
-    public function verifyWhatsappOtp(): void
-    {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-            $this->jsonResponse(['success' => false, 'message' => 'Method not allowed.'], 405);
-        }
-
-        $rawWhatsapp = trim((string)($_POST['whatsapp_number'] ?? ''));
-        $normalized = ezymart_normalize_phone($rawWhatsapp);
-        $code = preg_replace('/\D+/', '', trim((string)($_POST['code'] ?? '')));
-
-        if (!$normalized) {
-            $this->jsonResponse(['success' => false, 'message' => 'Invalid WhatsApp number.'], 400);
-        }
-        if (strlen($code) !== 6) {
-            $this->jsonResponse(['success' => false, 'message' => 'Please enter the 6-digit verification code.'], 400);
-        }
-
-        $otpState = $_SESSION['supplier_whatsapp_otp'] ?? null;
-        if (!is_array($otpState) || ($otpState['phone'] ?? '') !== $normalized) {
-            $this->jsonResponse(['success' => false, 'message' => 'Please request a verification code for this WhatsApp number first.'], 400);
-        }
-
-        if (time() > (int)($otpState['expires_at'] ?? 0)) {
-            $this->jsonResponse(['success' => false, 'message' => 'Verification code has expired. Please request a new code.'], 400);
-        }
-
-        $attempts = (int)($otpState['attempts'] ?? 0);
-        if ($attempts >= 5) {
-            $this->jsonResponse(['success' => false, 'message' => 'Too many failed attempts. Please request a new verification code.'], 429);
-        }
-
-        if (!password_verify($code, (string)($otpState['hash'] ?? ''))) {
-            $_SESSION['supplier_whatsapp_otp']['attempts'] = $attempts + 1;
-            $this->jsonResponse(['success' => false, 'message' => 'Incorrect verification code. Please check your WhatsApp messages and try again.'], 400);
-        }
-
-        $_SESSION['supplier_verified_whatsapp'] = $normalized;
-        $_SESSION['supplier_whatsapp_verified_at'] = time();
-        unset($_SESSION['supplier_whatsapp_otp']);
-
-        $this->jsonResponse([
-            'success' => true,
-            'message' => 'WhatsApp number verified successfully.',
-            'whatsapp_number' => $normalized,
-        ]);
-    }
-
-    /**
      * AJAX: Pre-check duplicate NIC/Passport or BR number during form entry
      */
     public function checkIdentityDuplicate(): void
@@ -352,17 +250,9 @@ class SupplierAuthController
             header('Location: ' . BASE_URL . 'supplier/register.php');
             exit;
         }
-        $normalizedWhatsapp = ezymart_normalize_phone($whatsappNumber);
-        if (!$normalizedWhatsapp) {
+        $waDigits = preg_replace('/\D+/', '', $whatsappNumber);
+        if ($whatsappNumber === '' || strlen($waDigits) < 9 || strlen($waDigits) > 15) {
             $_SESSION['error'] = "Please enter a valid WhatsApp number (e.g. 077 123 4567; +94 country code is not required).";
-            header('Location: ' . BASE_URL . 'supplier/register.php');
-            exit;
-        }
-
-        // Enforce WhatsApp OTP verification before registration completes
-        $verifiedWhatsapp = (string)($_SESSION['supplier_verified_whatsapp'] ?? '');
-        if ($verifiedWhatsapp === '' || $verifiedWhatsapp !== $normalizedWhatsapp) {
-            $_SESSION['error'] = "Please verify your WhatsApp number using the 6-digit verification code before submitting your application.";
             header('Location: ' . BASE_URL . 'supplier/register.php');
             exit;
         }
@@ -431,8 +321,8 @@ class SupplierAuthController
             'email_verified_at' => null,
             'phone' => $phone,
             'whatsapp_number' => $whatsappNumber !== '' ? $whatsappNumber : $phone,
-            'whatsapp_verified' => 1,
-            'whatsapp_verified_at' => date('Y-m-d H:i:s', (int)($_SESSION['supplier_whatsapp_verified_at'] ?? time())),
+            'whatsapp_verified' => 0,
+            'whatsapp_verified_at' => null,
             'password' => $password,
             'nic_passport' => $nic,
             'business_reg_no' => $brNumber,
@@ -455,7 +345,7 @@ class SupplierAuthController
 
         try {
             $supplierId = $this->supplierDAL->register($data);
-            unset($_SESSION['form_data'], $_SESSION['supplier_verified_whatsapp'], $_SESSION['supplier_whatsapp_verified_at'], $_SESSION['supplier_whatsapp_otp']);
+            unset($_SESSION['form_data']);
 
             // Fetch created supplier info for confirmation overlay
             $created = $this->supplierDAL->getById($supplierId);
@@ -800,8 +690,6 @@ if ($isDirectSupplierAuthRequest) {
             'update_profile' => $controller->updateProfile(),
             'forgot_password' => $controller->forgotPassword(),
             'reset_password' => $controller->resetPassword(),
-            'send_whatsapp_otp' => $controller->sendWhatsappOtp(),
-            'verify_whatsapp_otp' => $controller->verifyWhatsappOtp(),
             'check_identity' => $controller->checkIdentityDuplicate(),
             default => (function() {
                 header('Location: ' . BASE_URL . 'supplier/login.php');

@@ -253,6 +253,17 @@ $emailCopy = $email;
 $totalCopy = $total;
 $cartItemsCopy = $cartItems;
 $lowStockCopy = $lowStockProducts;
+$addressCopy = [
+    'full_name'        => $fullName,
+    'address_1'        => $address1,
+    'address_2'        => $address2,
+    'city'             => $city,
+    'district'         => $district,
+    'postal_code'      => $postalCode,
+    'shipping_country' => $shippingCountry,
+    'phone'            => $phone,
+    'email'            => $email,
+];
 
 AsyncMailQueue::add(function () use ($lowStockCopy) {
     if (!empty($lowStockCopy)) {
@@ -260,8 +271,8 @@ AsyncMailQueue::add(function () use ($lowStockCopy) {
         ezymart_sms_notify_admin_low_stock($lowStockCopy);
     }
 });
-AsyncMailQueue::add(function () use ($orderNumberCopy, $fullNameCopy, $phoneCopy, $emailCopy, $totalCopy, $cartItemsCopy) {
-    lumak_send_new_order_notification($orderNumberCopy, $fullNameCopy, $phoneCopy, $emailCopy, $totalCopy, $cartItemsCopy);
+AsyncMailQueue::add(function () use ($orderNumberCopy, $fullNameCopy, $phoneCopy, $emailCopy, $totalCopy, $cartItemsCopy, $addressCopy) {
+    lumak_send_new_order_notification($orderNumberCopy, $fullNameCopy, $phoneCopy, $emailCopy, $totalCopy, $cartItemsCopy, ['address' => $addressCopy]);
     ezymart_sms_notify_admin_new_order($orderNumberCopy, $fullNameCopy, $totalCopy);
 });
 AsyncMailQueue::add(function () use ($phoneCopy, $orderNumberCopy, $totalCopy) {

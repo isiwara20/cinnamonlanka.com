@@ -209,15 +209,7 @@ if ($from === 'whatsapp' || $order['payment_method'] === 'whatsapp') {
                         <!-- Delivery Address -->
                         <div class="order-card">
                             <h3><i class="fas fa-map-marker-alt"></i> Delivery Address</h3>
-                            <p style="font-size:13px; color:#333; line-height:1.8;">
-                                <strong><?php echo htmlspecialchars($order['full_name']); ?></strong><br>
-                                <?php echo htmlspecialchars($order['address_1']); ?><br>
-                                <?php if ($order['address_2']): echo htmlspecialchars($order['address_2']) . '<br>'; endif; ?>
-                                <?php echo htmlspecialchars($order['city']); ?>, <?php echo htmlspecialchars($order['district']); ?>
-                                <?php if ($order['postal_code']): ?> - <?php echo htmlspecialchars($order['postal_code']); ?><?php endif; ?><br>
-                                <i class="fas fa-phone" style="color:#888;"></i> <?php echo htmlspecialchars($order['phone']); ?><br>
-                                <i class="fas fa-envelope" style="color:#888;"></i> <?php echo htmlspecialchars($order['email']); ?>
-                            </p>
+                            <?php echo ezymart_render_customer_address_html($order, ['include_email' => true, 'font_size' => '13px', 'line_height' => '1.75']); ?>
                             <?php if ($order['notes']): ?>
                             <div style="margin-top:12px; padding:12px; background:#f8f9fc; border-radius:8px;">
                                 <strong style="font-size:11px; color:#666;">Order Notes:</strong>

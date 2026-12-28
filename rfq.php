@@ -59,6 +59,72 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
+// Prefill buyer & company details for logged-in customer accounts (#51)
+$rfqBuyerPrefill = [
+    'full_name'    => '',
+    'company_name' => '',
+    'email'        => '',
+    'phone'        => '',
+    'country'      => '',
+    'is_logged_in' => false,
+];
+if (!empty($_SESSION['logged_in']) && empty($_SESSION['is_admin']) && !empty($_SESSION['user_id'])) {
+    $rfqBuyerPrefill['is_logged_in'] = true;
+    $rfqBuyerPrefill['full_name'] = trim((string)($_SESSION['user_name'] ?? ''));
+    $rfqBuyerPrefill['email'] = trim((string)($_SESSION['user_email'] ?? ''));
+    try {
+        $rfqUserId = (int)$_SESSION['user_id'];
+        $rfqDbConn = Database::getInstance();
+        if ($rfqDbConn) {
+            $uStmt = $rfqDbConn->prepare("SELECT name, email, phone, district, city FROM users WHERE id = :id LIMIT 1");
+            $uStmt->execute([':id' => $rfqUserId]);
+            $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
+            if ($uRow) {
+                if (!empty($uRow['name'])) {
+                    $rfqBuyerPrefill['full_name'] = trim((string)$uRow['name']);
+                }
+                if (!empty($uRow['email'])) {
+                    $rfqBuyerPrefill['email'] = trim((string)$uRow['email']);
+                }
+                if (!empty($uRow['phone'])) {
+                    $rfqBuyerPrefill['phone'] = trim((string)$uRow['phone']);
+                }
+                if (!empty($uRow['district']) || !empty($uRow['city'])) {
+                    $rfqBuyerPrefill['country'] = 'Sri Lanka';
+                }
+            }
+            require_once __DIR__ . '/dal/AddressDAL.php';
+            $savedAddrs = (new AddressDAL())->getByUser($rfqUserId);
+            if (!empty($savedAddrs)) {
+                $defAddr = $savedAddrs[0];
+                if ($rfqBuyerPrefill['full_name'] === '' && !empty($defAddr['full_name'])) {
+                    $rfqBuyerPrefill['full_name'] = trim((string)$defAddr['full_name']);
+                }
+                if ($rfqBuyerPrefill['phone'] === '' && !empty($defAddr['phone'])) {
+                    $rfqBuyerPrefill['phone'] = trim((string)$defAddr['phone']);
+                }
+                if ($rfqBuyerPrefill['country'] === '' && (!empty($defAddr['district']) || !empty($defAddr['city']))) {
+                    $rfqBuyerPrefill['country'] = 'Sri Lanka';
+                }
+            }
+            $rStmt = $rfqDbConn->prepare("SELECT company_name, country, phone FROM rfq_requests WHERE user_id = :uid OR (email != '' AND LOWER(TRIM(email)) = LOWER(TRIM(:email))) ORDER BY id DESC LIMIT 1");
+            $rStmt->execute([':uid' => $rfqUserId, ':email' => $rfqBuyerPrefill['email']]);
+            $prevRfq = $rStmt->fetch(PDO::FETCH_ASSOC);
+            if ($prevRfq) {
+                if (!empty($prevRfq['company_name'])) {
+                    $rfqBuyerPrefill['company_name'] = trim((string)$prevRfq['company_name']);
+                }
+                if ($rfqBuyerPrefill['phone'] === '' && !empty($prevRfq['phone'])) {
+                    $rfqBuyerPrefill['phone'] = trim((string)$prevRfq['phone']);
+                }
+                if (!empty($prevRfq['country'])) {
+                    $rfqBuyerPrefill['country'] = trim((string)$prevRfq['country']);
+                }
+            }
+        }
+    } catch (\Throwable $e) {}
+}
+
 require_once __DIR__ . '/views/partials/header.php';
 require_once __DIR__ . '/views/partials/category-nav.php';
 ?>
@@ -422,35 +488,40 @@ require_once __DIR__ . '/views/partials/category-nav.php';
                 <input type="hidden" name="supplier_id" value="<?php echo $preselectedProduct['supplier_id'] ?? ''; ?>">
 
                 <!-- SECTION 1: BUYER INFORMATION -->
-                <div class="rfq-form-section-title">
-                    <i class="fas fa-user-tie"></i> 1. Buyer & Company Details
+                <div class="rfq-form-section-title" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                    <span><i class="fas fa-user-tie"></i> 1. Buyer & Company Details</span>
+                    <?php if (!empty($rfqBuyerPrefill['is_logged_in'])): ?>
+                        <span style="font-size:11px; font-weight:600; background:#FAF6EE; color:#96600A; border:1px solid #ead7b7; padding:3px 10px; border-radius:999px;">
+                            <i class="fas fa-check-circle"></i> Auto-filled from your account
+                        </span>
+                    <?php endif; ?>
                 </div>
 
                 <div class="rfq-field-group">
                     <div>
                         <label class="rfq-label">Your Full Name <span style="color:#ef4444;">*</span></label>
-                        <input type="text" name="full_name" required placeholder="e.g. Michael Schmidt" class="rfq-input">
+                        <input type="text" name="full_name" required placeholder="e.g. Michael Schmidt" class="rfq-input" value="<?php echo htmlspecialchars($rfqBuyerPrefill['full_name'], ENT_QUOTES, 'UTF-8'); ?>">
                     </div>
                     <div>
                         <label class="rfq-label">Company / Business Name</label>
-                        <input type="text" name="company_name" placeholder="e.g. Schmidt Organic Foods GmbH" class="rfq-input">
+                        <input type="text" name="company_name" placeholder="e.g. Schmidt Organic Foods GmbH" class="rfq-input" value="<?php echo htmlspecialchars($rfqBuyerPrefill['company_name'], ENT_QUOTES, 'UTF-8'); ?>">
                     </div>
                 </div>
 
                 <div class="rfq-field-group">
                     <div>
                         <label class="rfq-label">Business Email Address <span style="color:#ef4444;">*</span></label>
-                        <input type="email" name="email" required placeholder="m.schmidt@company.de" class="rfq-input">
+                        <input type="email" name="email" required placeholder="m.schmidt@company.de" class="rfq-input" value="<?php echo htmlspecialchars($rfqBuyerPrefill['email'], ENT_QUOTES, 'UTF-8'); ?>">
                     </div>
                     <div>
                         <label class="rfq-label">Phone / WhatsApp (With Country Code)</label>
-                        <input type="text" name="phone" placeholder="+49 170 1234567" class="rfq-input">
+                        <input type="text" name="phone" placeholder="+49 170 1234567" class="rfq-input" value="<?php echo htmlspecialchars($rfqBuyerPrefill['phone'], ENT_QUOTES, 'UTF-8'); ?>">
                     </div>
                 </div>
 
                 <div style="margin-bottom:24px;">
                     <label class="rfq-label">Country of Destination <span style="color:#ef4444;">*</span></label>
-                    <input type="text" name="country" required placeholder="e.g. Germany / United States / Australia / UK / UAE" class="rfq-input">
+                    <input type="text" name="country" required placeholder="e.g. Germany / United States / Australia / UK / UAE" class="rfq-input" value="<?php echo htmlspecialchars($rfqBuyerPrefill['country'], ENT_QUOTES, 'UTF-8'); ?>">
                 </div>
 
                 <!-- SECTION 2: PRODUCT & VOLUME SPECIFICATIONS -->

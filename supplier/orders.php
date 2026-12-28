@@ -399,9 +399,21 @@ body.dark-theme .btn-print-label:hover {
 
                     <!-- 8. Actions -->
                     <td style="text-align:right; white-space:nowrap;">
+                        <?php
+                            $ordCountry = strtoupper(trim((string)($o['shipping_country'] ?? 'LK')));
+                            $isLkOrder = ($ordCountry === '' || $ordCountry === 'LK' || strcasecmp($ordCountry, 'Sri Lanka') === 0);
+                        ?>
                         <a href="order-detail.php?id=<?php echo $orderId; ?>" class="btn-view-order" title="View Order & Courier to Hub">
                             <i class="fas fa-eye"></i> View
                         </a>
+                        <?php if ($isLkOrder): ?>
+                            <button type="button" onclick="printPackingSlip(<?php echo $orderId; ?>)" class="btn-view-order" style="margin-left:4px; cursor:pointer; background:#f8fafc; color:#1E1510; border:1px solid #cbd5e1;" title="Print Packing Slip (Sri Lanka)">
+                                <i class="fas fa-file-alt" style="color:#B37812;"></i>
+                            </button>
+                            <button type="button" onclick="printLabel(<?php echo $orderId; ?>)" class="btn-view-order" style="margin-left:4px; cursor:pointer; background:#FAF6EE; color:#96600A; border:1px solid #ead7b7;" title="Print Shipping Label (Sri Lanka)">
+                                <i class="fas fa-tag"></i>
+                            </button>
+                        <?php endif; ?>
                         <?php if (!$hasReceipt): ?>
                             <a href="order-detail.php?id=<?php echo $orderId; ?>#courierUpload" class="btn-gold" style="font-size:11px; padding:5px 8px; margin-left:4px;" title="Upload Courier Waybill">
                                 <i class="fas fa-upload"></i>
@@ -416,6 +428,11 @@ body.dark-theme .btn-print-label:hover {
 </div>
 
 <script>
+// Print Packing Slip Popup
+function printPackingSlip(orderId) {
+    window.open('<?php echo BASE_URL; ?>supplier/print-packing-slip.php?id=' + orderId, '_blank', 'width=800,height=960');
+}
+
 // Print Shipping Label Popup
 function printLabel(orderId) {
     window.open('<?php echo BASE_URL; ?>supplier/print-label.php?id=' + orderId, '_blank', 'width=520,height=760');

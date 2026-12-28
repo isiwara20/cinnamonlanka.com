@@ -133,7 +133,8 @@ $products = $productDAL->getBySupplier($supplierId);
                             <a href="add-product.php?id=<?php echo $p['id']; ?>" style="color:var(--cl-gold); font-size:13px; text-decoration:none; margin-right:12px; font-weight:500;">
                                 <i class="fas fa-edit"></i> Edit
                             </a>
-                            <a href="<?php echo BASE_URL; ?>product.php?id=<?php echo $p['id']; ?>" target="_blank" style="color:#64748b; font-size:13px; text-decoration:none;">
+                            <?php $previewQuery = !empty($p['slug']) ? ('slug=' . urlencode($p['slug']) . '&preview=1') : ('id=' . (int)$p['id'] . '&preview=1'); ?>
+                            <a href="<?php echo BASE_URL; ?>product.php?<?php echo $previewQuery; ?>" target="_blank" style="color:#64748b; font-size:13px; text-decoration:none;">
                                 <i class="fas fa-external-link-alt"></i> Preview
                             </a>
                         </td>

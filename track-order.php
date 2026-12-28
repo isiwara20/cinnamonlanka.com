@@ -642,11 +642,7 @@ require_once __DIR__ . '/views/partials/header.php';
                 <div class="track-details">
                     <div class="track-detail-card">
                         <h4>Delivery Address</h4>
-                        <p>
-                            <strong><?php echo htmlspecialchars($order['full_name']); ?></strong><br>
-                            <?php echo htmlspecialchars($order['address_1']); ?><br>
-                            <?php echo htmlspecialchars($order['city']); ?>, <?php echo htmlspecialchars($order['district']); ?>
-                        </p>
+                        <?php echo ezymart_render_customer_address_html($order, ['include_email' => false, 'font_size' => '13px', 'line_height' => '1.65']); ?>
                     </div>
                     <div class="track-detail-card">
                         <h4>Order Info</h4>

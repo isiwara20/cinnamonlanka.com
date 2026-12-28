@@ -111,32 +111,50 @@ switch ($action) {
         if (isset($_POST['ajax'])) {
             header('Content-Type: application/json');
             $cartItems = $cartDAL->getByUser($userId);
-            $subtotal = 0;
+            $originalSubtotal = 0.0;
+            $merchandiseSubtotal = 0.0;
             $cartCount = count($cartItems);
             foreach ($cartItems as $item) {
-                $subtotal += $item['price'] * $item['quantity'];
+                $qty = (int)($item['quantity'] ?? 1);
+                $unitPrice = (float)($item['price'] ?? 0);
+                $origUnit = (!empty($item['original_price']) && (float)$item['original_price'] > $unitPrice)
+                    ? (float)$item['original_price']
+                    : $unitPrice;
+                $originalSubtotal += $origUnit * $qty;
+                $merchandiseSubtotal += $unitPrice * $qty;
             }
-            $discount = 0;
+            $originalSubtotal = round($originalSubtotal, 2);
+            $merchandiseSubtotal = round($merchandiseSubtotal, 2);
+            $productDiscount = max(0.0, round($originalSubtotal - $merchandiseSubtotal, 2));
+
+            $couponDiscount = 0.0;
             $appliedCode = $_SESSION['applied_coupon'] ?? '';
-            if (!empty($appliedCode)) {
+            if (!empty($appliedCode) && $merchandiseSubtotal > 0) {
                 require_once __DIR__ . '/../dal/CouponDAL.php';
                 try {
                     $couponDAL = new CouponDAL();
-                    $result = $couponDAL->validateCoupon($appliedCode, $subtotal);
+                    $result = $couponDAL->validateCoupon($appliedCode, $merchandiseSubtotal);
                     if ($result['valid']) {
-                        $discount = $result['discount'];
+                        $couponDiscount = min($merchandiseSubtotal, max(0.0, (float)$result['discount']));
+                    } else {
+                        unset($_SESSION['applied_coupon']);
                     }
                 } catch (Exception $e) {}
             }
+            $discount = round($productDiscount + $couponDiscount, 2);
+
             require_once __DIR__ . '/../dal/SiteSettingsDAL.php';
             $settingsDAL = new SiteSettingsDAL();
             $deliveryFeeAmount = (int)$settingsDAL->get('delivery_fee', '250');
             $freeDeliveryThreshold = (int)$settingsDAL->get('free_delivery_threshold', '2500');
-            $deliveryFee = ($freeDeliveryThreshold > 0 && $subtotal >= $freeDeliveryThreshold) ? 0 : $deliveryFeeAmount;
-            $total = $subtotal - $discount + $deliveryFee;
+            $deliveryFee = ($freeDeliveryThreshold > 0 && $merchandiseSubtotal >= $freeDeliveryThreshold) ? 0 : $deliveryFeeAmount;
+            $total = max(0.0, round($originalSubtotal - $discount + $deliveryFee, 2));
             echo json_encode([
                 'success' => true,
-                'subtotal' => $subtotal,
+                'subtotal' => $originalSubtotal,
+                'merchandise_subtotal' => $merchandiseSubtotal,
+                'product_discount' => $productDiscount,
+                'coupon_discount' => $couponDiscount,
                 'discount' => $discount,
                 'delivery_fee' => $deliveryFee,
                 'total' => $total,

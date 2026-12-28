@@ -101,6 +101,9 @@ if (isset($_GET['id'])) {
                         <a href="<?php echo BASE_URL; ?>my-orders.php" class="profile-nav-item active">
                             <i class="fas fa-box"></i> My Orders
                         </a>
+                        <a href="<?php echo BASE_URL; ?>my-rfqs.php" class="profile-nav-item">
+                            <i class="fas fa-file-invoice-dollar"></i> My Wholesale RFQs
+                        </a>
                         <a href="<?php echo BASE_URL; ?>my-complaints.php" class="profile-nav-item">
                             <i class="fas fa-shield-alt" style="color:#B37812;"></i> Dispute & Complaints
                         </a>
@@ -209,11 +212,7 @@ if (isset($_GET['id'])) {
             <div class="myorders-info-grid">
                 <div class="myorders-info-card">
                     <h3><i class="fas fa-truck"></i> Delivery Details</h3>
-                    <p><strong><?php echo htmlspecialchars($selectedOrder['full_name']); ?></strong></p>
-                    <p><?php echo htmlspecialchars($selectedOrder['address_1']); ?></p>
-                    <?php if ($selectedOrder['address_2']): ?><p><?php echo htmlspecialchars($selectedOrder['address_2']); ?></p><?php endif; ?>
-                    <p><?php echo htmlspecialchars($selectedOrder['city']); ?>, <?php echo htmlspecialchars($selectedOrder['district']); ?> <?php echo htmlspecialchars($selectedOrder['postal_code']); ?></p>
-                    <p><i class="fas fa-phone-alt"></i> <?php echo htmlspecialchars($selectedOrder['phone']); ?></p>
+                    <?php echo ezymart_render_customer_address_html($selectedOrder, ['include_email' => false, 'font_size' => '13px', 'line_height' => '1.65']); ?>
                 </div>
                 <div class="myorders-info-card">
                     <h3><i class="fas fa-credit-card"></i> Payment Info</h3>

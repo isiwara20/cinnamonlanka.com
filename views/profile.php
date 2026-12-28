@@ -123,6 +123,9 @@ $activeSection = $_GET['section'] ?? 'profile';
                         <a href="<?php echo BASE_URL; ?>my-orders.php" class="profile-nav-item">
                             <i class="fas fa-box"></i> My Orders
                         </a>
+                        <a href="<?php echo BASE_URL; ?>my-rfqs.php" class="profile-nav-item">
+                            <i class="fas fa-file-invoice-dollar"></i> My Wholesale RFQs
+                        </a>
                         <a href="<?php echo BASE_URL; ?>wishlist.php" class="profile-nav-item">
                             <i class="far fa-heart"></i> Wishlist
                         </a>
@@ -332,7 +335,8 @@ $activeSection = $_GET['section'] ?? 'profile';
                                             $parts = array_filter([
                                                 $addr['city'] ?? '',
                                                 $addr['district'] ?? '',
-                                                $addr['postal_code'] ?? ''
+                                                $addr['postal_code'] ?? '',
+                                                'Sri Lanka'
                                             ]);
                                             echo htmlspecialchars(implode(', ', $parts));
                                             ?>

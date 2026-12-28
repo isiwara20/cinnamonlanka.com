@@ -142,13 +142,7 @@ function admin_packing_slip_barcode_svg(string $value): string
 
             <div class="address-box">
                 <div class="address-label"><i class="fas fa-user"></i> Ship To (Customer)</div>
-                <div style="font-weight:700; color:#0f172a;"><?php echo htmlspecialchars($shippingName); ?></div>
-                <div style="font-size:12.5px; color:#475569;">
-                    <?php echo htmlspecialchars($shippingAddr); ?><br>
-                    <?php echo htmlspecialchars(implode(', ', array_filter([$shippingCity, $shippingDistrict, $shippingPostal]))); ?><br>
-                    <strong><?php echo htmlspecialchars($shippingCountry); ?></strong><br>
-                    Tel: <?php echo htmlspecialchars($shippingPhone); ?>
-                </div>
+                <?php echo ezymart_render_customer_address_html($order, ['include_email' => !empty($order['email']), 'font_size' => '12.5px', 'line_height' => '1.6']); ?>
             </div>
         </div>
 

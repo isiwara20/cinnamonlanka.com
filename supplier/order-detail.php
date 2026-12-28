@@ -139,7 +139,13 @@ foreach ($supplierItems as $item) {
             </form>
         </p>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button type="button" onclick="printPackingSlip(<?php echo $orderId; ?>)" style="display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid #cbd5e1; color:#1E1510; padding:8px 13px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; font-family:inherit;">
+            <i class="fas fa-file-alt" style="color:#B37812;"></i> Packing Slip
+        </button>
+        <button type="button" onclick="printShippingLabel(<?php echo $orderId; ?>)" style="display:inline-flex; align-items:center; gap:6px; background:#B37812; border:1px solid #B37812; color:#fff; padding:8px 13px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; font-family:inherit;">
+            <i class="fas fa-tag"></i> Shipping Label
+        </button>
         <span style="display:inline-flex; align-items:center; gap:6px; background:#FAF6EE; border:1px solid #ead7b7; color:#96600A; padding:8px 14px; border-radius:8px; font-size:12px; font-weight:600;">
             <i class="fas fa-warehouse"></i> Courier Items to Cinnamon Lanka Hub
         </span>

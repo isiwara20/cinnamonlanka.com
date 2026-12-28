@@ -58,6 +58,13 @@ class BannerDAL {
         return $stmt->fetchAll();
     }
 
+    public function getById(int $id): ?array {
+        $stmt = $this->conn->prepare("SELECT * FROM banners WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
     public function create($title, $image, $link, $sortOrder, $videoUrl = null, $mediaType = 'image', $subtitle = null, $buttonText = 'Explore Now') {
         ezymart_cache_delete('banners_active');
         $stmt = $this->conn->prepare("INSERT INTO banners (title, subtitle, image, video_url, media_type, link, button_text, sort_order) VALUES (:title, :subtitle, :image, :video_url, :media_type, :link, :button_text, :sort_order)");

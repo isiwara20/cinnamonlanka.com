@@ -134,6 +134,7 @@ define('STORE_LINKEDIN_URL', '');
 require_once __DIR__ . '/currency.php';
 require_once __DIR__ . '/../helpers/currency.php';
 require_once __DIR__ . '/../helpers/images.php';
+require_once __DIR__ . '/../helpers/address.php';
 require_once __DIR__ . '/../helpers/email.php';
 require_once __DIR__ . '/../helpers/invoice.php';
 require_once __DIR__ . '/../helpers/sms.php';

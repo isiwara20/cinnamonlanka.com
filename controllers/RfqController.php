@@ -72,7 +72,9 @@ class RfqController {
         $specifications = trim($_POST['specifications'] ?? '');
         $supplierId = !empty($_POST['supplier_id']) ? intval($_POST['supplier_id']) : null;
         $productId = !empty($_POST['product_id']) ? intval($_POST['product_id']) : null;
-        $customerId = isset($_SESSION['customer_id']) ? intval($_SESSION['customer_id']) : null;
+        $customerId = !empty($_SESSION['user_id']) && empty($_SESSION['is_admin'])
+            ? intval($_SESSION['user_id'])
+            : (isset($_SESSION['customer_id']) ? intval($_SESSION['customer_id']) : null);
 
         if (empty($fullName) || empty($email) || empty($country) || empty($productInterest) || empty($estimatedQuantity)) {
             $_SESSION['rfq_error'] = 'Please fill in all required fields (Name, Email, Country, Product Interest, Quantity).';

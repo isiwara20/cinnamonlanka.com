@@ -579,6 +579,7 @@ if ($isCurrentHomePage):
                     <div class="profile-dropdown" id="profileDropdown">
                         <a href="<?php echo BASE_URL; ?>profile.php" class="profile-dropdown-item"><i class="fas fa-user"></i> My Profile</a>
                         <a href="<?php echo BASE_URL; ?>my-orders.php" class="profile-dropdown-item"><i class="fas fa-box"></i> My Orders</a>
+                        <a href="<?php echo BASE_URL; ?>my-rfqs.php" class="profile-dropdown-item"><i class="fas fa-file-invoice-dollar"></i> My Wholesale RFQs</a>
                         <a href="<?php echo BASE_URL; ?>track-order.php" class="profile-dropdown-item"><i class="fas fa-truck"></i> Track Order</a>
                         <div class="profile-dropdown-divider"></div>
                         <a href="#" onclick="showLogoutConfirm(event)" class="profile-dropdown-item logout"><i class="fas fa-sign-out-alt"></i> Logout</a>
@@ -617,6 +618,10 @@ if ($isCurrentHomePage):
                 <a href="<?php echo BASE_URL; ?>my-orders.php" class="mobile-menu-item">
                     <i class="fas fa-box"></i>
                     <span>My Orders</span>
+                </a>
+                <a href="<?php echo BASE_URL; ?>my-rfqs.php" class="mobile-menu-item">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                    <span>My Wholesale RFQs</span>
                 </a>
                 <a href="<?php echo BASE_URL; ?>controllers/AuthController.php?action=logout" class="mobile-menu-item" data-turbo="false">
                     <i class="fas fa-sign-out-alt"></i>

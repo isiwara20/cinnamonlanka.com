@@ -1086,17 +1086,7 @@ body {
                         <div class="info-block-body">
                             <div class="info-block-label">Shipping Address</div>
                             <div class="info-block-val">
-                                <?php
-                                $addrParts = array_filter([
-                                    $order['address_1'] ?? '',
-                                    $order['address_2'] ?? '',
-                                    $order['city'] ?? '',
-                                    $order['district'] ?? '',
-                                    $order['postal_code'] ?? '',
-                                    $order['shipping_country'] ?? 'Sri Lanka',
-                                ]);
-                                echo htmlspecialchars(implode(', ', $addrParts));
-                                ?>
+                                <?php echo ezymart_render_customer_address_html($order, ['include_email' => false, 'font_size' => '13px', 'line_height' => '1.6']); ?>
                             </div>
                         </div>
                     </div>

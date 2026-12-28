@@ -7,14 +7,12 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../dal/OrderDAL.php';
 require_once __DIR__ . '/../dal/SupplierDAL.php';
 require_once __DIR__ . '/../helpers/images.php';
+require_once __DIR__ . '/../helpers/address.php';
 
 if (empty($_SESSION['supplier_id'])) {
     http_response_code(403);
     exit('Unauthorized access.');
 }
-
-http_response_code(403);
-exit('Packing slips containing customer details are printed exclusively from the Cinnamon Lanka Admin Portal after hub inspection. Please courier items directly to Cinnamon Lanka Central Hub.');
 
 $supplierId = (int)$_SESSION['supplier_id'];
 $orderId = (int)($_GET['id'] ?? 0);
@@ -28,6 +26,12 @@ $order = $orderDAL->getById($orderId);
 
 if (!$order) {
     exit('Order not found.');
+}
+
+$ordCountry = strtoupper(trim((string)($order['shipping_country'] ?? 'LK')));
+if ($ordCountry !== '' && $ordCountry !== 'LK' && strcasecmp($ordCountry, 'Sri Lanka') !== 0) {
+    http_response_code(403);
+    exit('Packing slips for international orders are printed exclusively from the Cinnamon Lanka Admin Portal.');
 }
 
 $supplierDAL = new SupplierDAL();
@@ -393,17 +397,7 @@ function packing_slip_barcode_svg(string $value): string
                 <div class="address-title">
                     <i class="fas fa-map-marker-alt"></i> Ship To Destination
                 </div>
-                <div class="address-name"><?php echo htmlspecialchars($shippingName); ?></div>
-                <div class="address-body">
-                    <?php if (!empty($shippingAddr)): ?>
-                        <?php echo htmlspecialchars($shippingAddr); ?><br>
-                    <?php endif; ?>
-                    <?php echo htmlspecialchars($shippingCity); ?><?php echo !empty($shippingDistrict) ? ', ' . htmlspecialchars($shippingDistrict) : ''; ?> <?php echo htmlspecialchars($shippingPostal); ?><br>
-                    <strong><?php echo htmlspecialchars($shippingCountry); ?></strong><br>
-                    <?php if (!empty($shippingPhone)): ?>
-                        <span>Phone: <?php echo htmlspecialchars($shippingPhone); ?></span>
-                    <?php endif; ?>
-                </div>
+                <?php echo ezymart_render_customer_address_html($order, ['font_size' => '12px', 'line_height' => '1.55']); ?>
             </div>
 
             <!-- Dispatched From -->
